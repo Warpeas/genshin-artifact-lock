@@ -631,6 +631,7 @@ function userBackup() {
     customSets, setOverrides,
     setShort: state.setShort || { zh: {}, en: {} },
     planCfg: state.planCfg || {},
+    looseMerge: state.looseMerge || {},
     keepRules: {
       enabled: (state.keepRules && state.keepRules.enabled) || [],
       custom: (state.keepRules && state.keepRules.custom) || [],
@@ -669,6 +670,7 @@ function restoreUserBackup(data) {
     c.enabled = !!p.enabled;
   });
   state.planCfg = data.planCfg || {};
+  state.looseMerge = data.looseMerge || {};
   state.keepRules = normalizeKeepRules(data.keepRules || {});
   state.lang = normalizeLang(data.lang);
   state.sortPref = normalizeSortPref(data.sortPref);
@@ -1000,6 +1002,19 @@ function normalizePlanCfg(raw) {
   return out;
 }
 
+function normalizeLooseMerge(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.entries(raw).forEach(([scope, groups]) => {
+    if (!Array.isArray(groups)) return;
+    const valid = groups.map(group => Array.isArray(group)
+      ? [...new Set(group.filter(key => typeof key === 'string' && key))]
+      : []).filter(group => group.length >= 2);
+    if (valid.length) out[scope] = valid;
+  });
+  return out;
+}
+
 /* 取某套装的 planCfg（不存在则返回空结构，调用方可安全读写后存回） */
 function planCfgOf(setName) {
   if (!state.planCfg) state.planCfg = {};
@@ -1127,6 +1142,7 @@ function normalize(o) {
   // 用户对候选方案的手动整理结果：{ 套装名: { merge: [[key,key,...]], hide: [key] } }
   //   merge = 若干个「并入同一套」的候选组合；hide = 弃用的候选（不采纳，也不参与导出）
   o.planCfg = normalizePlanCfg(o.planCfg);
+  o.looseMerge = normalizeLooseMerge(o.looseMerge);
   delete o.planAssign;   // 旧字段（组指纹 → 槽位下标），已被 3 槽位限制一同废弃
   // 散件 / 过渡 保留规则：enabled = 启用的规则 id 列表，custom = 用户自定义规则
   o.keepRules = normalizeKeepRules(o.keepRules);
@@ -5144,6 +5160,32 @@ let looseMemberData = new Map();
 let looseStatSeq = 0;
 let looseStatData = new Map();
 
+function looseScopeKey(slot, mainId, includeAlt) {
+  return JSON.stringify([slot, mainId, !!includeAlt]);
+}
+
+function looseGroupKey(roles) {
+  return clusterKey({ roles });
+}
+
+function looseMergedKey(keys) {
+  return JSON.stringify(keys.slice().sort());
+}
+
+function applyLooseMerges(groups, merges) {
+  const base = groups.map(roles => ({ roles, key: looseGroupKey(roles), baseKeys: null }));
+  const byKey = new Map(base.map(group => [group.key, group]));
+  const consumed = new Set();
+  const merged = [];
+  (merges || []).forEach(keys => {
+    const members = keys.map(key => byKey.get(key));
+    if (members.length < 2 || members.some((member, i) => !member || consumed.has(keys[i]))) return;
+    keys.forEach(key => consumed.add(key));
+    merged.push({ roles: members.flatMap(member => member.roles), key: looseMergedKey(keys), baseKeys: keys.slice() });
+  });
+  return merged.concat(base.filter(group => !consumed.has(group.key)));
+}
+
 function looseBuildDirections(slot, mainId, includeAlt) {
   const matched = [];
   state.characters.filter(c => c.enabled).forEach((c, charIndex) => {
@@ -5153,7 +5195,16 @@ function looseBuildDirections(slot, mainId, includeAlt) {
       const mainRank = mains.findIndex(m => m.stat === mainId);
       if (mainRank < 0) return;
 
-      const subList = b.subs || [];
+      const subList = [];
+      let crossedLowerRank = false;
+      (b.subs || []).forEach(item => {
+        if (item.id === mainId) {
+          if (subList.length && item.op !== '=') crossedLowerRank = true;
+          return;
+        }
+        subList.push(crossedLowerRank && item.op === '=' ? { ...item, op: '>' } : item);
+        crossedLowerRank = false;
+      });
       matched.push({
         name: c.name,
         subs: subWeights(subList),
@@ -5173,10 +5224,13 @@ function looseBuildDirections(slot, mainId, includeAlt) {
   const withoutSubs = matched.filter(r => !r.subList.length);
   const groups = withSubs.length ? naturalClusters(withSubs) : [];
   if (withoutSubs.length) groups.push(withoutSubs);
+  const scope = looseScopeKey(slot, mainId, includeAlt);
+  const mergedGroups = applyLooseMerges(groups, (state.looseMerge || {})[scope]);
 
   return {
     characterCount: new Set(matched.map(r => r.name)).size,
-    directions: groups.map(roles => {
+    directions: mergedGroups.map(group => {
+      const { roles } = group;
       const people = new Map();
       roles.forEach(role => {
         let person = people.get(role.name);
@@ -5228,7 +5282,8 @@ function looseBuildDirections(slot, mainId, includeAlt) {
         members,
         stats,
         score: stats.length ? stats[0].weight : 0,
-        key: roles.map(role => role.name + ':' + role.subList.map(s => s.id).join(',')).sort().join('|'),
+        key: group.key,
+        baseKeys: group.baseKeys,
       };
     }).sort((a, b) =>
       (b.members.length - a.members.length) || (b.score - a.score) || a.key.localeCompare(b.key)),
@@ -5269,7 +5324,7 @@ function looseBuildHtml(role) {
     </article>`;
 }
 
-function renderLooseDirection(direction) {
+function renderLooseDirection(direction, index, directions) {
   const { members, stats, roles } = direction;
   const coreIds = new Set(stats
     .filter(stat => stat.count / members.length >= 0.7)
@@ -5356,12 +5411,19 @@ function renderLooseDirection(direction) {
     : `<span class="muted small">${t('未设置追加属性偏好')}</span>`;
   const summaries = groupNames.map(group => group.summary).join('');
   const details = groupNames.map(group => group.detail).join('');
+  const options = directions.map((target, i) => i === index ? '' :
+    `<option value="${i}">${esc(tf('第 {n} 组', { n: i + 1 }) + ' · ' +
+      (looseDirectionName(target) || t('未设置追加属性偏好')))}</option>`).join('');
 
   return `
     <section class="loose-direction">
       <div class="loose-direction-head">
-        <strong>${esc(looseDirectionName(direction))}</strong>
+        <strong>${esc(tf('第 {n} 组', { n: index + 1 }))} · ${esc(looseDirectionName(direction) || t('未设置追加属性偏好'))}</strong>
         <span class="muted small">${tf('{n} 名角色', { n: members.length })}</span>
+      </div>
+      <div class="loose-direction-actions">
+        ${options ? `<select class="gp-mergesel" data-loose-merge="${index}" aria-label="${esc(t('并入…'))}"><option value="">${esc(t('并入…'))}</option>${options}</select>` : ''}
+        ${direction.baseKeys ? `<button type="button" class="btn sm gp-split" data-loose-split="${index}">${esc(t('拆回'))}</button>` : ''}
       </div>
       <div class="loose-section">
         <div class="loose-subtags">${subTags}</div>
@@ -5504,7 +5566,7 @@ function openLooseBuildTip(button) {
   box.style.top = top + 'px';
 }
 
-function renderLooseIndex() {
+function renderLooseIndex(openMainId) {
   const box = $('#looseIndex');
   if (!box) return;
   const includeAlt = $('#looseIncludeAlt').checked;
@@ -5529,7 +5591,7 @@ function renderLooseIndex() {
   looseStatSeq = 0;
   looseStatData = new Map();
   box.innerHTML = stats.map(entry => `
-    <details class="loose-main">
+    <details class="loose-main" data-loose-main="${esc(entry.main.id)}"${entry.main.id === openMainId ? ' open' : ''}>
       <summary>
         <strong>${esc(mainStatName(looseIndexSlot, entry.main.id))}</strong>
         <span class="muted small">${tf('{n} 名角色 · {k} 类需求', {
@@ -5538,16 +5600,44 @@ function renderLooseIndex() {
         })}</span>
       </summary>
       <div class="loose-directions">
-        ${entry.directions.map(renderLooseDirection).join('')}
+        ${entry.directions.map((direction, index) => renderLooseDirection(direction, index, entry.directions)).join('')}
       </div>
     </details>`).join('');
   box.querySelectorAll('.loose-main').forEach(main => {
+    const entry = stats.find(item => item.main.id === main.dataset.looseMain);
+    const scope = looseScopeKey(looseIndexSlot, entry.main.id, includeAlt);
+    main.querySelectorAll('[data-loose-merge]').forEach(select => {
+      select.onchange = () => {
+        if (select.value === '') return;
+        const source = entry.directions[Number(select.dataset.looseMerge)];
+        const target = entry.directions[Number(select.value)];
+        if (!source || !target || source === target) return;
+        const keys = [...(source.baseKeys || [source.key]), ...(target.baseKeys || [target.key])];
+        const replaced = new Set([source.key, target.key]);
+        const merges = ((state.looseMerge || {})[scope] || []).filter(group =>
+          !replaced.has(looseMergedKey(group)));
+        state.looseMerge = { ...(state.looseMerge || {}), [scope]: [...merges, keys] };
+        save(); closeStatTip(); closeCharTip(); closeCharAttr();
+        renderLooseIndex(entry.main.id);
+      };
+    });
+    main.querySelectorAll('[data-loose-split]').forEach(button => {
+      button.onclick = () => {
+        const direction = entry.directions[Number(button.dataset.looseSplit)];
+        if (!direction || !direction.baseKeys) return;
+        state.looseMerge[scope] = state.looseMerge[scope].filter(group =>
+          looseMergedKey(group) !== direction.key);
+        save(); closeStatTip(); closeCharTip(); closeCharAttr();
+        renderLooseIndex(entry.main.id);
+      };
+    });
     main.addEventListener('toggle', () => {
       if (main.open) setTimeout(() => fitLoosePreviews(main), 0);
     });
     main.querySelector('summary').onclick = () => {
       setTimeout(() => { if (main.open) fitLoosePreviews(main); }, 0);
     };
+    if (main.open) setTimeout(() => fitLoosePreviews(main), 0);
   });
   box.querySelectorAll('.loose-more').forEach(button => {
     button.onclick = () => {

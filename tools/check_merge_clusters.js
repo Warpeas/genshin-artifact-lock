@@ -270,3 +270,80 @@ builtIn.setNames.forEach(setName => {
   assert.deepEqual(ordered.map(plan => plan.key), orderKeys(plans.slice().reverse()), `${setName}: ordering depends on input order`);
 });
 console.log(`PASS: candidate ordering is size-monotonic and input-order stable across ${orderSets} multi-group sets.`);
+
+const looseStart = app.indexOf('function looseScopeKey(');
+const looseEnd = app.indexOf('function looseDirectionName(', looseStart);
+assert(looseStart >= 0 && looseEnd > looseStart);
+vm.runInContext(app.slice(looseStart, looseEnd), production);
+
+const build = (subs, priority = 'main') => ({
+  main: { sands: [{ stat: 'atkP' }, { stat: 'er' }], goblet: [], circlet: [] },
+  subs, priority,
+});
+const firstBuild = build([
+  { id: 'cr', op: '>' }, { id: 'atkP', op: '>', req: true },
+  { id: 'cd', op: '=' }, { id: 'er', op: '>', opt: true },
+]);
+const secondBuild = build([
+  { id: 'cr', op: '>' }, { id: 'cd', op: '>' }, { id: 'er', op: '>', opt: true },
+]);
+const emptyBuild = build([{ id: 'atkP', op: '>', req: true }], 'alt');
+production.state = { characters: [
+  { name: 'A', enabled: true, builds: [firstBuild, emptyBuild] },
+  { name: 'B', enabled: true, builds: [secondBuild] },
+] };
+const loose = production.looseBuildDirections('sands', 'atkP', false);
+assert.equal(loose.characterCount, 2);
+assert.equal(loose.directions.length, 1, 'filtering must happen before clustering');
+const direction = loose.directions[0];
+assert.equal(direction.members.length, 2);
+assert(!direction.stats.some(stat => stat.id === 'atkP'));
+assert.equal(direction.stats.find(stat => stat.id === 'er').conditional, 2);
+const firstRole = direction.roles.find(item => item.name === 'A');
+assert.equal(firstRole.subList.find(item => item.id === 'cd').op, '>',
+  'removing a lower-ranked item must not make its successor equal to the previous rank');
+assert.equal(firstRole.build, firstBuild, 'build details must retain the original recommendation');
+assert.equal(firstBuild.subs[2].op, '=', 'filtering must not mutate saved build data');
+assert.equal(firstBuild.subs[1].req, true);
+
+const withAlt = production.looseBuildDirections('sands', 'atkP', true);
+assert.equal(withAlt.directions.length, 2);
+assert(withAlt.directions.some(item => item.stats.length === 0 && item.members[0].name === 'A'),
+  'a build with only the conflicting substat remains visible without substat preferences');
+const otherMain = production.looseBuildDirections('sands', 'er', false);
+assert(otherMain.directions.some(item => item.stats.some(stat => stat.id === 'atkP')),
+  'a substat remains available when it does not match the selected main stat');
+assert(otherMain.directions.every(item => !item.stats.some(stat => stat.id === 'er')));
+console.log('PASS: off-piece substats exclude the selected main stat before clustering without changing builds.');
+
+const one = build([{ id: 'cr', op: '>' }]);
+const two = build([{ id: 'er', op: '>', req: true }]);
+const three = build([{ id: 'em', op: '>', opt: true }]);
+production.state = { characters: [
+  { name: 'A', enabled: true, builds: [one, two] },
+  { name: 'B', enabled: true, builds: [two] },
+  { name: 'C', enabled: true, builds: [three] },
+], looseMerge: {} };
+const scope = production.looseScopeKey('sands', 'atkP', true);
+const original = production.looseBuildDirections('sands', 'atkP', true).directions;
+assert.equal(original.length, 3);
+production.state.looseMerge[scope] = [[original[0].key, original[1].key]];
+const firstMerge = production.looseBuildDirections('sands', 'atkP', true).directions;
+assert.equal(firstMerge.length, 2);
+const merged = firstMerge.find(item => item.baseKeys);
+const remaining = firstMerge.find(item => !item.baseKeys);
+production.state.looseMerge[scope] = [[...merged.baseKeys, remaining.key]];
+const allMerged = production.looseBuildDirections('sands', 'atkP', true).directions;
+assert.equal(allMerged.length, 1);
+assert.equal(allMerged[0].members.length, 3, 'a character with multiple builds counts once');
+assert.equal(allMerged[0].stats.find(stat => stat.id === 'er').required, 2);
+assert.equal(allMerged[0].stats.find(stat => stat.id === 'em').conditional, 1);
+assert.equal(production.looseBuildDirections('sands', 'atkP', false).directions.length, 3,
+  'merge settings must be isolated by alternate-build setting');
+production.state.characters[2].enabled = false;
+assert.equal(production.looseBuildDirections('sands', 'atkP', true).directions.length, 2,
+  'stale merges must not partially apply');
+production.state.characters[2].enabled = true;
+production.state.looseMerge[scope] = [];
+assert.equal(production.looseBuildDirections('sands', 'atkP', true).directions.length, 3);
+console.log('PASS: off-piece merges combine and split groups, deduplicate members, and ignore stale or differently scoped merges.');
