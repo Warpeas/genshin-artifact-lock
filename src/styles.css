@@ -1108,7 +1108,6 @@ html[lang="en"] .gp-subline .gp-lab{white-space:normal;}
   border-color:color-mix(in srgb,var(--green) 34%,transparent);}
 .ct-tag-alt{background:color-mix(in oklab,var(--gold) 8%,var(--panel));color:var(--gold2);
   border-color:color-mix(in srgb,var(--gold) 38%,transparent);border-style:dashed;}
-.ct-tag-minor{background:var(--sunken);color:var(--txt3);border-color:var(--line-soft);}
 .ct-sec{font-size:11px;font-weight:700;color:var(--txt2);margin:7px 0 4px;display:flex;align-items:baseline;}
 .ct-mains{display:flex;flex-direction:column;gap:3px;}
 .ct-mrow{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px;padding:3px 7px;

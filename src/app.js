@@ -3219,7 +3219,7 @@ function openStatTip(chip) {
  *   所以同一套装的多套方案各弹各的，不会把别人的角色混进来。
  *   第一层：4 件套 / 2 件套两栏 → 栏内按配色分组（同色 = 次要需求相同的一批人）分行；
  *   第二层：点某个角色 → 另开【独立小窗 #charAttrBox】（层级高于本弹窗），
- *          看该角色在这套配装下的具体推荐属性（主属性 + 追加属性池）。
+ *          看该角色在这套配装下的具体推荐属性（主属性 + 角色的追加属性需求）。
  *          命中条数不再进小窗 —— 那行「推荐至少 N 条」只保留在方案卡片上（唯一出口）。
  *   交互同属性小窗：再点一次收起 / 点空白 / Esc / 滚动 / 缩放窗口都收起。
  * ============================================================ */
@@ -3277,17 +3277,15 @@ function charTipData(setName, name, planKey = '') {
     }
     return { slot: slotName(sd.id), list };
   });
-  const subs = p ? planSubOrder(p).map(it => ({
-    name: subStatName(it.id),
-    status: role ? subStatusOf(role, it.id) : null,
-    opt: !!it.opt,
+  const subs = role ? (role.subList || []).map(it => ({
+    name: subStatName(statIdOf(it)),
+    status: subStatusOf(role, statIdOf(it)),
   })) : [];
   return {
     name, setName,
     piece: b ? pieceNeedOf(b, name) : '',
     alt: !!(b && b.users && b.users.get(name) && b.users.get(name).alt),
     color: grp ? grp.color : null,
-    minor: grp ? grp.minor : '',
     mains, subs, hasPlan: !!p,
   };
 }
@@ -3299,8 +3297,7 @@ function charTipHTML(d) {
     : (d.piece === 'both' ? '4 件套 / 2 件套' : ''));
   const head = `<div class="ct-dh"><span class="ct-dn"${d.color ? ` style="--tc:${d.color}"` : ''}>${esc(charName(d.name))}</span>` +
     `<span class="ct-tag${d.alt ? ' ct-tag-alt' : ' ct-tag-first'}">${esc(t(d.alt ? '备选' : '首选'))}</span>` +
-    (pieceKey ? `<span class="ct-tag">${esc(t(pieceKey))}</span>` : '') +
-    (d.minor ? `<span class="ct-tag ct-tag-minor">${esc(tf('次要属性偏好：{x}', { x: d.minor }))}</span>` : '') + '</div>';
+    (pieceKey ? `<span class="ct-tag">${esc(t(pieceKey))}</span>` : '') + '</div>';
   if (!d.hasPlan) return head + `<div class="ct-note">${esc(t('这套配装由散件 / 过渡保留规则生成，不针对具体角色'))}</div>`;
   const mains = d.mains.map(m => `<div class="ct-mrow"><span class="ct-mslot">${esc(m.slot)}</span>` +
     (m.list.length
