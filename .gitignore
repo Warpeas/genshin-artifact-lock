@@ -53,6 +53,8 @@ node_modules/
 .cursor/
 .idea/
 .vscode/
+# ⑧-2 WorkBuddy 应用发布绑定标记（内部追踪文件，非源码）
+.wbapp_*.genie
 
 # ⑧ 系统垃圾与补丁/备份残留
 .DS_Store
