@@ -119,7 +119,7 @@ genshin-artifact-lock/
 - 回写脚本与 `buildDefaultCharacters` 都按这个格式读写。
 - `subs` 是 wiki 原始顺序，不自动表示必需；`subRules.required/equal` 才表达 ★必需和 `=` 同等优先。
 - `source:'manual'` 的规则由人工维护，离线回写不会覆盖；`source:'heuristic'` 是根据定位生成的可重算规则。
-- 当前：**129 个角色**（122 具名 + 旅行者 7 形态）、**55 套**圣遗物。
+- 当前：**131 个角色**（124 具名 + 旅行者 7 形态）、**57 套**圣遗物。
 
 ### 3.2 其他数据位置（`src/data.js`）
 
@@ -238,7 +238,7 @@ genshin-artifact-lock/
 - 词典两张：`T_UI_EN`（界面文案）/ `T_DATA_EN`（角色 / 套装 / 国度 / 定位 / 部位 / 词条 / 预设等数据名）；`currentDict()` 合并，`t(zh)` 查不到就保留中文。
 - ⚠️ **JS 里拼接出来的复合文案（带数字 / 变量）永远不会被整串匹配到**，必须在生成时就包 `t()`（如 `t('配装') + ' ' + (i + 1)`）；配装功能定位、部位名这类**数据名**用 `t(r)` / `slotShortName(id)`，别硬写中文。
 - ⚠️ **名单塞进拼接串时，每个名字也要单独 `t()`**（`applyI18n` 只认整串，列表混在模板里就整体漏翻）。已按此修掉的三处：`mergeTargetLabel` 的「第 N 组 · 人名」、`#printMeta` 的「启用角色：名单 + 生成时间」（时间戳同时按界面语言取 locale）、散件索引角色小条的「主属性次选 / 仅备选」（这两条是 `T_UI_EN` 缺词，代码侧本来就包了 `t()`）。
-- 英文界面下的**已知残留**：套装 `bonus` / `bonus4` 效果文本（55 套只有观测枢中文原文，无英文来源，**不许臆造译文**）与 ④ 更新日志（历史记录保留中文）。除此之外四个页面在 EN 下应扫不出汉字，改动 i18n 后按页用 TreeWalker 复扫确认（读 DOM 要**隔一个任务**再读，`MutationObserver` 是微任务，同一次 `evaluate` 里量会偏早误判成「没翻」）。
+- 英文界面下的**已知残留**：套装 `bonus` / `bonus4` 效果文本（57 套只有观测枢中文原文，无英文来源，**不许臆造译文**）与 ④ 更新日志（历史记录保留中文）。除此之外四个页面在 EN 下应扫不出汉字，改动 i18n 后按页用 TreeWalker 复扫确认（读 DOM 要**隔一个任务**再读，`MutationObserver` 是微任务，同一次 `evaluate` 里量会偏早误判成「没翻」）。
 - ⚠️ 别让局部变量 `t`（循环里的 `const t = …`）**遮蔽全局 `t()` 函数**，否则静默不翻译。
 - 后端保留 `setLang('ui', …)` / `setLang('data', …)` **两个独立入口**（界面文案 / 数据名）。
 - 界面上是**一个单按钮** `#btnLang`（「中 / EN」，当前态金色高亮），点一下**同时**切 `ui` + `data`。
@@ -247,7 +247,7 @@ genshin-artifact-lock/
   - 已踩过的坑：方案卡迷你部位格 `.gp-mini` 曾是「死宽 56px 部位列 + `.gp-slot` nowrap」，英文部位名（`Goblet of Eonothem` ≈ 122px）直接溢出去压右侧主要属性文字（1440 / 1024 / 860 / 520 四档宽度各 24 处重叠）。现写法：`.gp-mini{grid-template-columns:minmax(56px,max-content) minmax(0,1fr)}` + `.gp-cell{min-width:0;overflow-wrap:anywhere}`，并只在英文下给 `.gp-subline .gp-lab` 放开折行（`html[lang="en"] .gp-subline .gp-lab{white-space:normal}`）。**不要**退回「固定 px + nowrap」。
 - ⚠️ `applyI18n` 是**整段替换**，会重置动态计数；改这块时注意别把计数清掉。
 - ⚠️ 调试 i18n 时每个场景要**重新构造一份 DOM**——`_i18nOrigHtml` 用 WeakMap 缓存，跨场景会串味导致误判。
-- **套装简称（B 口径）**：`SET_SHORT` / `SET_SHORT_EN` 只收有公认短呼的套装（当前中英各 36 条、55 套内置套装余 19 套**不登记**，不臆造简称）。取值三层——**用户覆盖 `state.setShort[lang]`** → 内置表 → 全称（英文界面回落官方英文名）；`setShortDefault()` 只给「系统自带那层」（套装管理输入框回显 + 「跟随系统」判定），**展示一律用 `setShortName()`**。
+- **套装简称（B 口径）**：`SET_SHORT` / `SET_SHORT_EN` 只收有公认短呼的套装（当前中英各 36 条、57 套内置套装余 21 套**不登记**，不臆造简称）。取值三层——**用户覆盖 `state.setShort[lang]`** → 内置表 → 全称（英文界面回落官方英文名）；`setShortDefault()` 只给「系统自带那层」（套装管理输入框回显 + 「跟随系统」判定），**展示一律用 `setShortName()`**。
 - ⚠️ **简称只出现在角色卡片**：唯一开关是 `buildSetsLabel(b, short)`，`app.js` 里只有角色卡片那一处传 `true`（`charCardHtml` 里 `const setTxt = buildSetsLabel(b, true)`），其余（配装卡片 / 方案页 / 锁定清单 / 编辑浮窗下拉 / 导出与复制）都走全称。搜索索引是例外：`SET_SHORT` / `SET_SHORT_EN` 的简称也进 `hay`，方便按简称搜到角色。
 - ⚠️ **角色卡片配装条（`.cc-bp`）的折行规则**：行结构 = `.cc-bp-idx`（编号，不折行）+ `.cc-bp-name`（套装名，`nameBreakW2()` 定 `.n2` / `.nfull`；两档下现在都是整段保留，`.n2` 只保留类名与宽屏 nowrap）+ `.cc-bp-tag`（定位，词包 `.bt-w`）。**版式是「名称左栏 / 定位右栏」两栏**：`.cc-bp` 基础 `flex-wrap:nowrap`（普通条名与定位恒在同一行；定位段 `margin-left:auto` + `text-align:right` 钉在右侧，名段 `flex:0 1 auto` 让宽），定位段**不设 `min-width:0`**（保留 min-content 下限——窄屏宁可挤窄左栏名称，也不让定位词溢出或被压断）；`.cc-builds` 竖排；按钮**宽屏按内容量分档收缩、窄屏等宽**：基础 `.cc-bp{width:100%}`（≤560px 生效），宽屏 `@media(min-width:561px)` 里改成 `.cc-bp{width:auto;align-self:flex-start}` + 三档 `min-width`（`data-lad` 1/2/3 = 10 / 13.5 / 17.5em，由 `nameLadder()` 按名段汉字数分档）。**⚠️ 宽屏必须同时把 `width` 改成 `auto`**——`align-self` 只在 `width:auto` 时才起作用，留着 `width:100%` 会让 `min-width` 完全失效、12 档全部退回等宽。**窄屏（≤560px）是另一套版式**（`@media(max-width:560px)` 里）：定位段**能同行就同行**（`flex:1 1 auto;margin-left:auto;text-align:right`，放得下同行、放不下才落下一行）、row-gap:0；宽度另用 `@container(min-width:145px)` 直接量卡内容区宽决定收不收缩（≥145px 收缩、≤136px 回退等宽）。**⚠️ 三条硬约束**：① `@container` 必须嵌在这段 media 之内（它自身无断点，宽屏也会匹配，百分比下限会盖掉宽屏 em 档位，实测 1440 撞档 18.9% → 40%）；② 名段必须 `flex:0 1 auto`，用 `flex-basis:100%` 会把编号徽标挤到下一行、压编号（468 条）；③ `.nfull` / `.n2` 宽度上限都要扣掉编号列，否则 340 档长名把编号从 1.5ch 挤扁到 10.2px；④ 窄屏 `.n2` 必须 `width:auto` —— 保留「恒 2.2em 名列」会让四字名被强制 2+2 折行，而 5 字以上整段保留不折，出现「字少的反而折、字多的反而不折」。`.nmwrap` 只在宽屏生效，窄屏由两行规则全量接管。
 
@@ -393,7 +393,7 @@ node tools/check_card_labels.js --built  # 额外断言 index.html 内联的 CSS
 - [ ] 若手改了角色配装数据：`node tools/show_char.js <角色>` 回读确认改动落在目标组；人工校准组 `source==='manual'`；要「严格先后」时 `equal` 已删除（SOP 见 `docs/角色数据修改手册.md`）
 - [ ] 打开 `index.html`：四个页面都能正常渲染，控制台无报错
 - [ ] 若动了数据：`node tools/check_data.js` 无异常项（允许 wiki 原文写「不强求」导致的空主词条）
-- [ ] 若动了数据：角色数 / 套装数符合预期（当前 129 / 55）
+- [ ] 若动了数据：角色数 / 套装数符合预期（当前 131 / 57）
 - [ ] 若动了合并或阈值：确认「② 锁定方案」输出仍合理（重要属性相同的能合并、不同的被拆开）
 - [ ] 若动了角色卡配装条（`.cc-bp` / 定位标签 / `buildTagInline`）：`node tools/check_card_labels.js --built` 通过；中英文各切一遍，桌面（≥1280px）与手机（390 / 360px）真实渲染量一遍——词内断行 0、普通条「名左标右」恒同行、`.wide` 长名不压编号、宽屏名段与定位段空隙中位 ≤6px（改动前 85–131px）、宽屏同角色各行长度确有差异且窄屏仍等宽、无横向溢出、无超高行（>100px）；英文长词（Transform / Elemental DMG）不撑破卡片
 - [ ] 若动了套装简称表 `SET_SHORT` / `SET_SHORT_EN`：`node build.js` 后回读 `index.html`，两张表的条目数与 `src/data.js` 对得上、新条目在产物里抓得到；角色卡片与配装按钮显示简称，方案页 / 编辑页 / 导出仍是全称（`withZh` 下英文界面也取中文全称）

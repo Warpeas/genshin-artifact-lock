@@ -4678,5 +4678,77 @@
     "from": "search"
    }
   ]
+ },
+ "达妮卡": {
+  "entry_id": "510525",
+  "wiki_url": "https://baike.mihoyo.com/ys/obc/content/510525/detail",
+  "guides": [
+   {
+    "id": "80294033",
+    "title": "【V7.3】「达妮卡」全面解析︱养成/配队/机制",
+    "author": "Asgater",
+    "uid": "79695828",
+    "url": "https://www.miyoushe.com/ys/article/80294033",
+    "view": 116712,
+    "bookmark": 1040,
+    "like": 1325,
+    "created": 1797387617,
+    "dedicated": true,
+    "noisy": false,
+    "whitelisted": true,
+    "from": "search"
+   },
+   {
+    "id": "80289550",
+    "title": "【V7.3】「达妮卡」丨图解养成攻略",
+    "author": "HoYo青枫",
+    "uid": "285802042",
+    "url": "https://www.miyoushe.com/ys/article/80289550",
+    "view": 68264,
+    "bookmark": 256,
+    "like": 769,
+    "created": 1797372229,
+    "dedicated": true,
+    "noisy": false,
+    "whitelisted": true,
+    "from": "search"
+   }
+  ]
+ },
+ "安娜丝塔夏": {
+  "entry_id": "510526",
+  "wiki_url": "https://baike.mihoyo.com/ys/obc/content/510526/detail",
+  "guides": [
+   {
+    "id": "80245833",
+    "title": "【V7.3】冰之女皇「安娜丝塔夏」一图流攻略︱培养&养成",
+    "author": "Asgater",
+    "uid": "79695828",
+    "url": "https://www.miyoushe.com/ys/article/80245833",
+    "view": 183688,
+    "bookmark": 1046,
+    "like": 3061,
+    "created": 1797215714,
+    "dedicated": true,
+    "noisy": false,
+    "whitelisted": true,
+    "from": "search"
+   },
+   {
+    "id": "80290315",
+    "title": "【V7.3】「安娜丝塔夏」丨图解养成攻略",
+    "author": "HoYo青枫",
+    "uid": "285802042",
+    "url": "https://www.miyoushe.com/ys/article/80290315",
+    "view": 162624,
+    "bookmark": 679,
+    "like": 1857,
+    "created": 1797377715,
+    "dedicated": true,
+    "noisy": false,
+    "whitelisted": true,
+    "from": "search"
+   }
+  ]
  }
 }

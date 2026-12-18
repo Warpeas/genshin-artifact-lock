@@ -21334,5 +21334,199 @@
    }
   ],
   "url": "https://baike.mihoyo.com/ys/obc/content/510136/detail"
+ },
+ "达妮卡": {
+  "ok": true,
+  "entry_id": "510525",
+  "tab": "圣遗物推荐",
+  "query": "达妮卡",
+  "builds": [
+   [
+    "千岩牢固"
+   ],
+   [
+    "炉火融炼之心"
+   ]
+  ],
+  "mains": {
+   "sands": [
+    "er",
+    "atkP"
+   ],
+   "goblet": [
+    "atkP"
+   ],
+   "circlet": [
+    "atkP"
+   ]
+  },
+  "subs": [
+   "atkP",
+   "er"
+  ],
+  "derived_preset": "atk",
+  "rows": [
+   {
+    "sets": [
+     "千岩牢固"
+    ],
+    "label": "千岩牢固",
+    "reason": "提高全队攻击力，适合辅助攻击力倍率主C影中沉凝的幻灭4件套主词条时之沙：充能效率/攻击力空之杯：攻击力理之冠：攻击力副词条：攻击力百分比/充能效率",
+    "mains": {
+     "sands": [
+      "er",
+      "atkP"
+     ],
+     "goblet": [
+      "atkP"
+     ],
+     "circlet": [
+      "atkP"
+     ]
+    },
+    "subs": [
+     "atkP",
+     "er"
+    ],
+    "conditional": [],
+    "unknown": [],
+    "roles": [
+     "输出",
+     "辅助"
+    ]
+   },
+   {
+    "sets": [
+     "炉火融炼之心"
+    ],
+    "label": "炉火融炼之心",
+    "reason": "提高全队星烁反应伤害，适合辅助星烁反应主C影中沉凝的幻灭4件套主词条时之沙：充能效率/攻击力空之杯：攻击力理之冠：攻击力副词条：攻击力百分比/充能效率",
+    "mains": {
+     "sands": [
+      "er",
+      "atkP"
+     ],
+     "goblet": [
+      "atkP"
+     ],
+     "circlet": [
+      "atkP"
+     ]
+    },
+    "subs": [
+     "atkP",
+     "er"
+    ],
+    "conditional": [],
+    "unknown": [],
+    "roles": [
+     "输出",
+     "辅助",
+     "精通"
+    ]
+   }
+  ],
+  "url": "https://baike.mihoyo.com/ys/obc/content/510525/detail"
+ },
+ "安娜丝塔夏": {
+  "ok": true,
+  "entry_id": "510526",
+  "tab": "圣遗物推荐",
+  "query": "安娜丝塔夏",
+  "builds": [
+   [
+    "影中沉凝的幻灭"
+   ],
+   [
+    "炉火融炼之心"
+   ]
+  ],
+  "mains": {
+   "sands": [
+    "atkP"
+   ],
+   "goblet": [
+    "atkP"
+   ],
+   "circlet": [
+    "cd",
+    "cr",
+    "em"
+   ]
+  },
+  "subs": [
+   "cr",
+   "cd",
+   "atkP",
+   "er"
+  ],
+  "derived_preset": "crit",
+  "rows": [
+   {
+    "sets": [
+     "影中沉凝的幻灭"
+    ],
+    "label": "影中沉凝的幻灭",
+    "reason": "提高自身暴击率、星超导伤害，有效提高输出影中沉凝的幻灭4件套主词条时之沙：攻击力空之杯：攻击力理之冠：暴击伤害/暴击率/元素精通副词条：暴击率/暴击伤害/攻击力/充能效率",
+    "mains": {
+     "sands": [
+      "atkP"
+     ],
+     "goblet": [
+      "atkP"
+     ],
+     "circlet": [
+      "cd",
+      "cr",
+      "em"
+     ]
+    },
+    "subs": [
+     "cr",
+     "cd",
+     "atkP",
+     "er"
+    ],
+    "conditional": [],
+    "unknown": [],
+    "roles": [
+     "输出"
+    ]
+   },
+   {
+    "sets": [
+     "炉火融炼之心"
+    ],
+    "label": "炉火融炼之心",
+    "reason": "提高全队星烁反应伤害，适合后台辅助向玩法影中沉凝的幻灭4件套主词条时之沙：攻击力/充能效率空之杯：攻击力理之冠：暴击伤害/暴击率副词条：暴击率/暴击伤害/攻击力/充能效率",
+    "mains": {
+     "sands": [
+      "atkP",
+      "er"
+     ],
+     "goblet": [
+      "atkP"
+     ],
+     "circlet": [
+      "cd",
+      "cr"
+     ]
+    },
+    "subs": [
+     "cr",
+     "cd",
+     "atkP",
+     "er"
+    ],
+    "conditional": [],
+    "unknown": [],
+    "roles": [
+     "副C",
+     "辅助",
+     "精通"
+    ]
+   }
+  ],
+  "url": "https://baike.mihoyo.com/ys/obc/content/510526/detail"
  }
 }

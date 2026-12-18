@@ -14,8 +14,18 @@
  *          数据管理页「更新日志」整表按大版本（每天一块）聚合，块内合并当天各小版本条目并去重。
  * 注意：本文件所有字符串都不得出现 script 结束标签（build.js 有检查，注释里也别写）。
  * ---------------------------------- */
-const APP_VERSION = '2026.12.01';
+const APP_VERSION = '2026.12.18';
 const CHANGELOG = [
+  {
+    v: '2026.12.18', date: '2026-12-18',
+    title: '新增 7.3 角色：安娜丝塔夏、达妮卡',
+    items: [
+      '同步 7.3「她所眷爱的世界」两位至冬五星新角色：安娜丝塔夏（冰·弓）与达妮卡（雷·双手剑），内置角色 129 → 131。',
+      '安娜丝塔夏按观测枢词条录入输出向：主推「影中沉凝的幻灭」4 件套，备选「炉火融炼之心」4 件套；主词条攻击沙 / 攻击杯，理之冠暴击伤害 → 暴击率 → 元素精通。',
+      '达妮卡录入增益辅助向：主推「千岩牢固」4 件套，备选「炉火融炼之心」4 件套；主词条充能 / 攻击沙、攻击杯与攻击冠，追加属性攻击力百分比与充能效率。',
+      '新增圣遗物「遥天奉翠华引」（元素充能效率 +20%；战技与爆发伤害 +25%）与「肇史之遗」（攻击力 +18%；冰元素伤害暴击率提升），套装库 55 → 57，均带官方英文名与 2 / 4 件套分类。',
+    ],
+  },
   {
     v: '2026.12.01', date: '2026-12-01',
     title: '散件需求分组合并与角色详情修复',
@@ -1147,6 +1157,9 @@ const KEEP_RULE_EN = {
  *   rarity  最高稀有度；缺省 = 5（五星套），四星套显式写 4 —— 图鉴 / 筛选按它区分
  */
 const SETS = [
+  /* ---- 至冬 7.3「她所眷爱的世界」 ---- */
+  { name: '遥天奉翠华引',       en: 'Empyrean Sojourn',                     bonus: '元素充能效率+20%' , bonus4: '装备者的元素战技与元素爆发造成的伤害提升25%', pos2: ['功能'], pos2kw: ['充能'], pos4: ['输出'], pos4kw: ['战技', '爆发', '增伤'] },
+  { name: '肇史之遗',           en: 'Epochal Advent',                       bonus: '攻击力+18%' , bonus4: '装备者施放元素战技、元素爆发或进行普通攻击时，将获得一枚「星火」，至多持有两枚。持有「星火」时，装备者获得「不灭明光」：造成的冰元素伤害的暴击率提升20%，若该伤害为星烁反应伤害，则暴击率额外提升20%。装备者处于场上时，每3秒将会移除一枚「星火」；「星火」全部熄灭后，将移除「不灭明光」', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出'], pos4kw: ['暴击', '剧变反应'] },
   /* ---- 至冬 7.0「无神怜爱的雪国」 ---- */
   { name: '血红之证',           en: 'Scarlet Proof',                        bonus: '攻击力+18%' , bonus4: '装备者触发星扩散反应后的10秒内，暴击率提升16%，星扩散反应伤害提升40%', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出'], pos4kw: ['暴击', '剧变反应'] },
   { name: '炉火融炼之心',       en: 'Heart of the Furnace',                 bonus: '攻击力+18%' , bonus4: '装备者触发星烁反应或造成星烁反应伤害后的12秒内，攻击力提升12%，队伍中附近的所有角色造成的星烁反应伤害提升50%', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出', '辅助'], pos4kw: ['攻击', '剧变反应'] },
@@ -1411,6 +1424,8 @@ const CHAR_META = {
   "沃雅妮莎": { en: "Vojanissa", region: "snezhnaya", roles: ["support"], catalog: 126 },
   "米提亚": { en: "Mitya", region: "snezhnaya", roles: ["maindps"], catalog: 127 },
   "瓦列里": { en: "Valeriy", region: "snezhnaya", roles: ["support"], catalog: 128 },
+  "安娜丝塔夏": { en: "Anastasya", region: "snezhnaya", roles: ["subdps"], catalog: 129 },
+  "达妮卡": { en: "Danica", region: "snezhnaya", roles: ["support"], catalog: 130 },
 };
 
 const RAW_CHARS = [
@@ -2158,6 +2173,16 @@ const RAW_CHARS = [
     {sets:['追忆之注连', '角斗士的终幕礼'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['er', 'atkP'], roles:['辅助']},
     {sets:['昔日宗室之仪'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['er', 'atkP'], roles:['辅助']},
   ],  [['https://baike.mihoyo.com/ys/obc/content/510136/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/79325260', 'Asgater'], ['https://www.miyoushe.com/ys/article/79322273', 'HoYo青枫']],   ''],
+  /* ---------- 补遗：7.3 安娜丝塔夏（冰·弓）/ 达妮卡（雷·双手剑） ---------- */
+  ['安娜丝塔夏',  'cryo', [
+    {sets:['影中沉凝的幻灭'], sands:['atkP'], goblet:['atkP'], circlet:['cd', 'cr', 'em'], subs:['cr', 'cd', 'atkP', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出']},
+    {sets:['炉火融炼之心'], sands:['atkP', 'er'], goblet:['atkP'], circlet:['cd', 'cr'], subs:['cr', 'cd', 'atkP', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['副C', '辅助', '精通']},
+  ],  [['https://baike.mihoyo.com/ys/obc/content/510526/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/80245833', 'Asgater'], ['https://www.miyoushe.com/ys/article/80290315', 'HoYo青枫']],   ''],
+  ['达妮卡',      'electro', [
+    {sets:['千岩牢固'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['atkP', 'er'], roles:['输出', '辅助']},
+    {sets:['炉火融炼之心'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['atkP', 'er'], roles:['输出', '辅助', '精通']},
+  ],  [['https://baike.mihoyo.com/ys/obc/content/510525/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/80294033', 'Asgater'], ['https://www.miyoushe.com/ys/article/80289550', 'HoYo青枫']],   ''],
+
   /* ---------- 旅行者：按「元素形态」各设一个条目，各自独立配装 ---------- */
   ['旅行者·风',      'anemo', [
     {sets:['翠绿之影'], sands:['er', 'atkP'], goblet:['anemo', 'atkP'], circlet:['cr', 'cd'], subs:['cr', 'cd', 'er', 'atkP'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出', '增伤', '减抗', '充能']},
