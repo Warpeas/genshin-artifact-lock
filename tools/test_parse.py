@@ -42,7 +42,8 @@ def fields(text):
 print("A. 别名覆盖（STAT_ALIAS / TOKEN_ALIAS）")
 # STAT_ALIAS：会在长句上做正则扫描，只能收不会歧义的全称
 for word, want in [("元素精通", "em"), ("暴击率", "cr"), ("暴击伤害", "cd"),
-                   ("生命值", "hpP"), ("元素充能效率", "er"), ("防御力", "defP")]:
+                   ("生命值", "hpP"), ("元素充能效率", "er"), ("防御力", "defP"),
+                   ("数值攻击力", "atk")]:
     check("STAT_ALIAS %s -> %s" % (word, want), F.STAT_ALIAS.get(word) == want,
           "实际 %r" % F.STAT_ALIAS.get(word))
 # TOKEN_ALIAS：只在「冒号后面的词条列表」这种已切分好的短语上生效，
@@ -62,6 +63,9 @@ check("暴击 -> cr", subs == ["cr", "cd", "er", "defP"], "subs=%s" % subs)
 
 _, subs, _, unk = fields("副词条：元素精通/元素充能效率/生命加成/攻击力")
 check("生命加成 -> hpP", subs == ["em", "er", "hpP", "atkP"], "subs=%s" % subs)
+
+_, subs, _, unk = fields("副词条：充能效率/百分比攻击力/数值攻击力")
+check("数值攻击力 -> atk", subs == ["er", "atkP", "atk"], "subs=%s" % subs)
 
 _, subs, _, unk = fields("副词条：暴击伤害 暴击率 攻击力 元素精通")
 check("空格分隔", subs == ["cd", "cr", "atkP", "em"], "subs=%s" % subs)
@@ -139,7 +143,7 @@ if os.path.exists(data_js):
     m = re.search(r"required 死字段[^:]*:\s*(\d+)", text)
     check("src/data.js 无 required 死字段", bool(m) and m.group(1) == "0",
           "got %s" % (m.group(1) if m else "N/A"))
-    m = re.search(r"roles（功能定位）为空:\s*(\d+)", text)
+    m = re.search(r"(?:roles（功能定位）|派生的角色配装定位（由套装派生）)为空:\s*(\d+)", text)
     check("src/data.js 无空 roles", bool(m) and m.group(1) == "0",
           "got %s" % (m.group(1) if m else "N/A"))
     m = re.search(r"optional（wiki 条件词条）异常:\s*(\d+)", text)

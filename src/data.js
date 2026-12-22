@@ -14,8 +14,18 @@
  *          数据管理页「更新日志」整表按大版本（每天一块）聚合，块内合并当天各小版本条目并去重。
  * 注意：本文件所有字符串都不得出现 script 结束标签（build.js 有检查，注释里也别写）。
  * ---------------------------------- */
-const APP_VERSION = '2026.12.18';
+const APP_VERSION = '2026.12.22';
 const CHANGELOG = [
+  {
+    v: '2026.12.22', date: '2026-12-22',
+    title: '同步观测枢配装：安娜丝塔夏补「肇史之遗」',
+    items: [
+      '安娜丝塔夏按观测枢最新词条补入首推「肇史之遗」4 件套（攻击沙 / 攻击杯，理之冠暴击伤害 → 暴击率）；原主推「影中沉凝的幻灭」调为备选 1，「炉火融炼之心」为备选 2。',
+      '瓦列里追加属性补入「数值攻击力」（观测枢原文：充能效率 / 百分比攻击力 / 数值攻击力），抓取别名同步收录。',
+      '按观测枢最新顺序校正阿贝多、梦见月瑞希、薇斯纳的追加属性顺序，以及久岐忍、早柚、卡维候选池的首选套装。',
+      '补全「千岩牢固」「炉火融炼之心」「影中沉凝的幻灭」的 4 件套效果说明（后台触发、触发间隔、同名不叠加等）；达妮卡推荐套装仍为「千岩牢固」→「炉火融炼之心」。',
+    ],
+  },
   {
     v: '2026.12.18', date: '2026-12-18',
     title: '新增 7.3 角色：安娜丝塔夏、达妮卡',
@@ -1162,9 +1172,9 @@ const SETS = [
   { name: '肇史之遗',           en: 'Epochal Advent',                       bonus: '攻击力+18%' , bonus4: '装备者施放元素战技、元素爆发或进行普通攻击时，将获得一枚「星火」，至多持有两枚。持有「星火」时，装备者获得「不灭明光」：造成的冰元素伤害的暴击率提升20%，若该伤害为星烁反应伤害，则暴击率额外提升20%。装备者处于场上时，每3秒将会移除一枚「星火」；「星火」全部熄灭后，将移除「不灭明光」', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出'], pos4kw: ['暴击', '剧变反应'] },
   /* ---- 至冬 7.0「无神怜爱的雪国」 ---- */
   { name: '血红之证',           en: 'Scarlet Proof',                        bonus: '攻击力+18%' , bonus4: '装备者触发星扩散反应后的10秒内，暴击率提升16%，星扩散反应伤害提升40%', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出'], pos4kw: ['暴击', '剧变反应'] },
-  { name: '炉火融炼之心',       en: 'Heart of the Furnace',                 bonus: '攻击力+18%' , bonus4: '装备者触发星烁反应或造成星烁反应伤害后的12秒内，攻击力提升12%，队伍中附近的所有角色造成的星烁反应伤害提升50%', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出', '辅助'], pos4kw: ['攻击', '剧变反应'] },
+  { name: '炉火融炼之心',       en: 'Heart of the Furnace',                 bonus: '攻击力+18%' , bonus4: '装备者触发星烁反应或造成星烁反应伤害后的12秒内，攻击力提升12%，队伍中附近的所有角色造成的星烁反应伤害提升50%。装备者处于后台时也能触发上述效果。同名圣遗物套装产生的伤害加成效果无法叠加。', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出', '辅助'], pos4kw: ['攻击', '剧变反应'] },
   /* ---- 6.6「虚空劫灰往世书」 ---- */
-  { name: '影中沉凝的幻灭',     en: 'Disenchantment in Deep Shadow',        bonus: '攻击力+18%' , bonus4: '超导反应造成的伤害提升80%，星超导反应造成的伤害提升40%；装备者攻击受到超导或星超导反应影响的敌人时，暴击率提高16%', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出'], pos4kw: ['暴击', '剧变反应'] },
+  { name: '影中沉凝的幻灭',     en: 'Disenchantment in Deep Shadow',        bonus: '攻击力+18%' , bonus4: '超导反应造成的伤害提升80%，星超导反应造成的伤害提升40%；装备者攻击受到超导或星超导反应影响的敌人时，本次攻击的暴击率提高16%。', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出'], pos4kw: ['暴击', '剧变反应'] },
   { name: '天之美赐',           en: 'Celestial Gift',                       bonus: '元素充能效率+20%' , bonus4: '施放元素战技后，队伍附近角色获得20%对应元素伤害加成，持续20秒；队伍拥有「魔导·秘仪」时，依据场上角色元素类型额外获得对应元素伤害加成，以上加成提升至40%', pos2: ['功能'], pos2kw: ['充能'], pos4: ['辅助'], pos4kw: ['元素伤害'] },
   /* ---- 6.3「月之四」 ---- */
   { name: '晨星与月的晓歌',     en: 'Aubade of Morningstar and Moon',       bonus: '元素精通+80' , bonus4: '装备者处于队伍后台时，造成的月曜反应伤害提升20%；队伍的月兆等级至少为满辉时，造成的月曜反应伤害进一步提升40%', pos2: ['输出'], pos2kw: ['精通'], pos4: ['输出'], pos4kw: ['精通', '剧变反应'] },
@@ -1199,7 +1209,7 @@ const SETS = [
   { name: '绝缘之旗印',         en: 'Emblem of Severed Fate',               bonus: '元素充能效率+20%' , bonus4: '基于元素充能效率的25%，提高元素爆发造成的伤害。至多通过这种方式获得75%提升', pos2: ['功能'], pos2kw: ['充能'], pos4: ['输出'], pos4kw: ['充能', '爆发', '增伤'] },
   { name: '追忆之注连',         en: "Shimenawa's Reminiscence",             bonus: '攻击力+18%' , bonus4: '释放元素战技时，如果角色的元素能量高于或等于15点，则会流失15点元素能量，使接下来的10秒内，普通攻击、重击、下落攻击造成的伤害提高50%，持续期间内效果不会再次触发', pos2: ['输出'], pos2kw: ['攻击'], pos4: ['输出'], pos4kw: ['攻击', '普攻', '重击', '下落攻击', '增伤'] },
   /* ---- 1.x 开服系列（含 1.5） ---- */
-  { name: '千岩牢固',           en: 'Tenacity of the Millelith',            bonus: '生命值+20%' , bonus4: '元素战技命中敌人后，使队伍中附近的所有角色攻击力提升20%，护盾强效提升30%，持续3秒', pos2: ['生存'], pos2kw: ['生命'], pos4: ['辅助', '生存'], pos4kw: ['攻击', '护盾'] },
+  { name: '千岩牢固',           en: 'Tenacity of the Millelith',            bonus: '生命值+20%' , bonus4: '元素战技命中敌人后，使队伍中附近的所有角色攻击力提升20%，护盾强效提升30%，持续3秒。该效果每0.5秒至多触发一次。装备此圣遗物套装的角色处于队伍后台时，依然能触发该效果。', pos2: ['生存'], pos2kw: ['生命'], pos4: ['辅助', '生存'], pos4kw: ['攻击', '护盾'] },
   { name: '苍白之火',           en: 'Pale Flame',                           bonus: '物理伤害+25%' , bonus4: '元素战技命中敌人后，攻击力提升9%；叠满2层时，2件套的效果提升100%', pos2: ['输出'], pos2kw: ['物理伤害'], pos4: ['输出'], pos4kw: ['攻击'] },
   { name: '平息鸣雷的尊者',     en: 'Thundersoother',                       bonus: '受到的雷元素伤害-40%' , bonus4: '对处于雷元素影响下的敌人造成的伤害提升35%', pos2: ['生存'], pos2kw: ['减伤'], pos4: ['输出'], pos4kw: ['增伤'] },
   { name: '炽烈的炎之魔女',     en: 'Crimson Witch of Flames',              bonus: '火元素伤害+15%' , bonus4: '超载、燃烧、烈绽放反应造成的伤害提升40%，蒸发、融化反应的加成系数提高15%；施放元素战技后的10秒内，2件套的效果提高50%，该效果最多叠加3次', pos2: ['输出'], pos2kw: ['元素伤害'], pos4: ['输出'], pos4kw: ['增幅反应', '剧变反应'] },
@@ -1737,7 +1747,7 @@ const RAW_CHARS = [
     {sets:['战狂'], sands:['atkP'], goblet:['electro', 'atkP'], circlet:['cd', 'cr'], subs:['cr', 'cd', 'atkP', 'em'], roles:['增伤']},
   ],  [['https://baike.mihoyo.com/ys/obc/content/4780/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/76480300', 'HoYo青枫'], ['https://www.miyoushe.com/ys/article/76282139', '风伤幽冥']],   ''],
   ['久岐忍',      'electro', [
-    {sets:['流浪大地的乐团', '饰金之梦', '乐园遗落之花'], sands:['em'], goblet:['em'], circlet:['em'], subs:['em', 'hpP', 'er'], roles:['输出', '精通']},
+    {sets:['饰金之梦', '流浪大地的乐团', '乐园遗落之花'], sands:['em'], goblet:['em'], circlet:['em'], subs:['em', 'hpP', 'er'], roles:['输出', '精通']},
     {sets:['如雷的盛怒'], sands:['em'], goblet:['em'], circlet:['em'], subs:['em', 'hpP', 'er'], roles:['输出', '精通']},
     {sets:['乐园遗落之花'], sands:['em'], goblet:['em'], circlet:['em'], subs:['em', 'hpP', 'er'], roles:['输出', '精通', '剧变反应']},
     {sets:['千岩牢固'], sands:['em', 'hpP', 'er'], goblet:['em', 'hpP'], circlet:['heal', 'em', 'hpP', 'cr'], subs:['em', 'hpP', 'er'], subRules:{required:[], equal:[], optional:[['cr', '携带西风剑时需要']], source:'heuristic'}, roles:['精通']},
@@ -1823,7 +1833,7 @@ const RAW_CHARS = [
     {sets:['翠绿之影'], sands:['er', 'em', 'atkP'], goblet:['em', 'atkP', 'anemo'], circlet:['heal', 'em', 'atkP'], subs:['er', 'em', 'atkP'], roles:['增伤', '减抗', '精通']},
     {sets:['被怜爱的少女'], sands:['er', 'em', 'atkP'], goblet:['em', 'atkP', 'anemo'], circlet:['heal', 'em', 'atkP'], subs:['er', 'em', 'atkP'], roles:['增伤', '精通']},
     {sets:['昔日宗室之仪'], sands:['er', 'em', 'atkP'], goblet:['em', 'atkP', 'anemo'], circlet:['heal', 'em', 'atkP'], subs:['er', 'em', 'atkP'], roles:['增伤', '辅助', '精通']},
-    {sets:['被怜爱的少女', '角斗士的终幕礼', '追忆之注连', '流浪大地的乐团'], sands:['er', 'em', 'atkP'], goblet:['em', 'atkP', 'anemo'], circlet:['heal', 'em', 'atkP'], subs:['er', 'em', 'atkP'], roles:['增伤', '精通']},
+    {sets:['流浪大地的乐团', '被怜爱的少女', '角斗士的终幕礼', '追忆之注连'], sands:['er', 'em', 'atkP'], goblet:['em', 'atkP', 'anemo'], circlet:['heal', 'em', 'atkP'], subs:['er', 'em', 'atkP'], roles:['增伤', '精通']},
     {sets:['教官'], sands:['er', 'em', 'atkP'], goblet:['em', 'atkP', 'anemo'], circlet:['heal', 'em', 'atkP'], subs:['atkP', 'em', 'er'], roles:['增伤', '辅助', '精通']},
   ],  [['https://baike.mihoyo.com/ys/obc/content/2125/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/45698695', 'HoYo青枫'], ['https://www.miyoushe.com/ys/article/43236960', '风伤幽冥']],   ''],
   ['流浪者',      'anemo', [
@@ -1861,7 +1871,7 @@ const RAW_CHARS = [
   ],     [['https://baike.mihoyo.com/ys/obc/content/504977/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/64215763', 'Asgater'], ['https://www.miyoushe.com/ys/article/64215506', 'HoYo青枫']],   ''],
   ['梦见月瑞希',      'anemo', [
     {sets:['翠绿之影'], sands:['em', 'er'], goblet:['em'], circlet:['em'], subs:['em', 'er', 'cr'], roles:['精通', '剧变反应']},
-    {sets:['血红之证'], sands:['em', 'er'], goblet:['em'], circlet:['cr', 'cd', 'em'], subs:['cr', 'cd', 'em', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'manual'}, roles:['输出', '增伤', '精通', '剧变反应']},
+    {sets:['血红之证'], sands:['em', 'er'], goblet:['em'], circlet:['cr', 'cd', 'em'], subs:['em', 'er', 'cr'], subRules:{required:[], equal:[], source:'manual'}, roles:['输出', '增伤', '精通', '剧变反应']},
     {sets:['饰金之梦'], sands:['em', 'er'], goblet:['em'], circlet:['em'], subs:['em', 'er', 'cr'], roles:['精通']},
     {sets:['饰金之梦', '流浪大地的乐团'], sands:['em', 'er'], goblet:['em'], circlet:['em'], subs:['em', 'er', 'cr'], roles:['精通']},
   ],     [['https://baike.mihoyo.com/ys/obc/content/504440/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/77540856', 'Asgater'], ['https://www.miyoushe.com/ys/article/76206764', 'HoYo青枫']],   ''],
@@ -1876,8 +1886,8 @@ const RAW_CHARS = [
     {sets:['流放者'], sands:['hpP'], goblet:['hpP'], circlet:['hpP'], subs:['cr', 'cd', 'hpP', 'er'], roles:['辅助']},
   ],     [['https://baike.mihoyo.com/ys/obc/content/1290/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/70478147', 'Asgater'], ['https://www.miyoushe.com/ys/article/60064315', 'HoYo青枫']],   ''],
   ['阿贝多',      'geo', [
-    {sets:['华馆梦醒形骸记'], sands:['defP'], goblet:['geo'], circlet:['cr', 'cd'], subs:['defP', 'cd', 'cr', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出', '增伤']},
-    {sets:['黄金剧团'], sands:['defP'], goblet:['geo'], circlet:['cr', 'cd'], subs:['defP', 'cd', 'cr', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出', '增伤']},
+    {sets:['华馆梦醒形骸记'], sands:['defP'], goblet:['geo'], circlet:['cr', 'cd'], subs:['defP', 'er', 'cd', 'cr'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出', '增伤']},
+    {sets:['黄金剧团'], sands:['defP'], goblet:['geo'], circlet:['cr', 'cd'], subs:['defP', 'er', 'cd', 'cr'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出', '增伤']},
   ],     [['https://baike.mihoyo.com/ys/obc/content/1360/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/71574894', 'Asgater'], ['https://www.miyoushe.com/ys/article/73555470', 'HoYo青枫']],   ''],
   ['荒泷一斗',      'geo', [
     {sets:['华馆梦醒形骸记'], sands:['defP'], goblet:['geo'], circlet:['cr', 'cd'], subs:['cd', 'cr', 'defP', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['增伤']},
@@ -1979,7 +1989,7 @@ const RAW_CHARS = [
   ['卡维',      'dendro', [
     {sets:['深林的记忆'], sands:['er', 'em'], goblet:['em'], circlet:['em'], subRules:{required:[], equal:[], optional:[['cr', '携带西风长枪时需要']], source:'manual'}, subs:['er', 'em', 'atkP', 'cr'], roles:['减抗', '精通', '充能']},
     {sets:['乐园遗落之花'], sands:['er', 'em'], goblet:['em'], circlet:['em'], subRules:{required:[], equal:[], optional:[['cr', '携带西风长枪时需要']], source:'manual'}, subs:['er', 'em', 'atkP', 'cr'], roles:['输出', '精通', '充能', '剧变反应']},
-    {sets:['流浪大地的乐团', '饰金之梦', '乐园遗落之花'], sands:['er', 'em'], goblet:['em'], circlet:['em'], subRules:{required:[], equal:[], optional:[['cr', '携带西风长枪时需要']], source:'manual'}, subs:['er', 'em', 'atkP', 'cr'], roles:['精通', '充能']},
+    {sets:['饰金之梦', '流浪大地的乐团', '乐园遗落之花'], sands:['er', 'em'], goblet:['em'], circlet:['em'], subRules:{required:[], equal:[], optional:[['cr', '携带西风长枪时需要']], source:'manual'}, subs:['er', 'em', 'atkP', 'cr'], roles:['精通', '充能']},
     {sets:['教官'], sands:['er', 'em'], goblet:['em'], circlet:['em'], subs:['cr', 'atkP', 'em', 'er'], roles:['精通', '充能']},
   ],  [['https://baike.mihoyo.com/ys/obc/content/6490/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/68699830', 'HoYo青枫'], ['https://www.miyoushe.com/ys/article/39132970', '一波哥哥']],   ''],
   ['绮良良',      'dendro', [
@@ -2155,7 +2165,7 @@ const RAW_CHARS = [
 
   /* ---------- 补遗：7.1 薇斯纳（风·单手剑）/ 沃雅妮莎（水·法器） ---------- */
   ['薇斯纳',      'anemo', [
-    {sets:['血红之证'], sands:['atkP'], goblet:['atkP'], circlet:['cd', 'cr', 'atkP'], subs:['cd', 'cr', 'atkP', 'er'], subRules:{required:[], equal:[], source:'manual'}, roles:['输出', '精通', '剧变反应']},
+    {sets:['血红之证'], sands:['atkP'], goblet:['atkP'], circlet:['cd', 'cr', 'atkP'], subs:['cr', 'cd', 'atkP', 'er'], subRules:{required:[], equal:[], source:'manual'}, roles:['输出', '精通', '剧变反应']},
     {sets:['饰金之梦'], sands:['atkP'], goblet:['atkP'], circlet:['cd', 'cr', 'atkP'], subs:['cr', 'cd', 'atkP', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['精通']},
   ],  [['https://baike.mihoyo.com/ys/obc/content/509803/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/78338020', 'Asgater'], ['https://www.miyoushe.com/ys/article/78334767', 'HoYo青枫']],   ''],
   ['沃雅妮莎',    'hydro', [
@@ -2169,12 +2179,13 @@ const RAW_CHARS = [
     {sets:['饰金之梦', '流浪大地的乐团'], sands:['em'], goblet:['em'], circlet:['cd', 'cr', 'em'], subs:['cr', 'cd', 'em', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出', '精通']},
   ],  [['https://baike.mihoyo.com/ys/obc/content/510137/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/79284459', 'Asgater'], ['https://www.miyoushe.com/ys/article/79207929', '幕陵']],   ''],
   ['瓦列里',      'electro', [
-    {sets:['教官'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['er', 'atkP'], roles:['精通']},
-    {sets:['追忆之注连', '角斗士的终幕礼'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['er', 'atkP'], roles:['辅助']},
-    {sets:['昔日宗室之仪'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['er', 'atkP'], roles:['辅助']},
+    {sets:['教官'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['er', 'atkP', 'atk'], roles:['精通']},
+    {sets:['追忆之注连', '角斗士的终幕礼'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['er', 'atkP', 'atk'], roles:['辅助']},
+    {sets:['昔日宗室之仪'], sands:['er', 'atkP'], goblet:['atkP'], circlet:['atkP'], subs:['er', 'atkP', 'atk'], roles:['辅助']},
   ],  [['https://baike.mihoyo.com/ys/obc/content/510136/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/79325260', 'Asgater'], ['https://www.miyoushe.com/ys/article/79322273', 'HoYo青枫']],   ''],
   /* ---------- 补遗：7.3 安娜丝塔夏（冰·弓）/ 达妮卡（雷·双手剑） ---------- */
   ['安娜丝塔夏',  'cryo', [
+    {sets:['肇史之遗'], sands:['atkP'], goblet:['atkP'], circlet:['cd', 'cr'], subs:['cr', 'cd', 'atkP', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出']},
     {sets:['影中沉凝的幻灭'], sands:['atkP'], goblet:['atkP'], circlet:['cd', 'cr', 'em'], subs:['cr', 'cd', 'atkP', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['输出']},
     {sets:['炉火融炼之心'], sands:['atkP', 'er'], goblet:['atkP'], circlet:['cd', 'cr'], subs:['cr', 'cd', 'atkP', 'er'], subRules:{required:[], equal:[['cr', 'cd']], source:'heuristic'}, roles:['副C', '辅助', '精通']},
   ],  [['https://baike.mihoyo.com/ys/obc/content/510526/detail', '观测枢词条'], ['https://www.miyoushe.com/ys/article/80245833', 'Asgater'], ['https://www.miyoushe.com/ys/article/80290315', 'HoYo青枫']],   ''],

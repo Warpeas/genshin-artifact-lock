@@ -47,6 +47,7 @@ node_modules/
 
 # ⑦ 编辑器与 AI 工具的项目本地数据，不入库
 .workbuddy/
+.box-agent/
 .qoder/
 .ohmyagent/
 .codebuddy/
