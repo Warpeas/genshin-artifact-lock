@@ -90,6 +90,7 @@ let pendingLegacyBkey = false; // load() 读到前 bkey 时代的老存档：才
 const SUB_EPOCH = 2;         // 追加属性预设重要度版本；递增即把精炼后的预设同步给旧存档
 const META_EPOCH = 1;        // 国度 / 定位版本；递增即把修正后的归属同步给旧存档（只做一次，之后用户改的不动）
 const CANON_EPOCH = 1;       // 内容指纹(canonBuild)格式版本；递增即按新格式重锚 fcanon，避免旧锚点与新格式不兼容导致「自动跟随出厂」失效
+const SET_ORDER_EPOCH = 1;   // 内置套装顺序对齐图鉴版本；递增即把老存档里错位的内置套装一次性按 SETS 图鉴位次重排（只做一次，之后用户手调的顺序不动）
 let ui = {
   elem: 'all', region: 'all', role: 'all',
   search: '', onlyEnabled: false,
@@ -555,6 +556,21 @@ function migrateFromDefaults(o) {
       });
     }
   }
+  /* 内置套装顺序对齐图鉴（一次性）：老存档里新版本加入的内置套装是追加在末尾的，
+   * 方案页「图鉴」排序跟着错位。按 SETS 的图鉴位次把内置套装重排回原槽位，
+   * 自定义套装的位置不动；之后用户在套装管理里手调的顺序不再覆盖。 */
+  if (o._setOrderEpoch !== SET_ORDER_EPOCH) {
+    if (Array.isArray(o.sets) && o.sets.length) {
+      const slots = [];
+      const builtins = [];
+      o.sets.forEach((s, i) => {
+        if (s && s.builtin) { slots.push(i); builtins.push(s); }
+      });
+      builtins.sort((a, b) => setCatalogRank(a) - setCatalogRank(b));
+      slots.forEach((idx, k) => { o.sets[idx] = builtins[k]; });
+    }
+    o._setOrderEpoch = SET_ORDER_EPOCH;
+  }
   // 补齐存档缺失的内置新角色（天然幂等：已存在则不重复添加）
   defs.forEach(d => {
     if (!o.characters.some(c => c.name === d.name)) {
@@ -579,7 +595,8 @@ function load() {
   // 全新出厂：直接把 epoch 打上。否则存档里没有 _subEpoch，
   // 下次加载会被当成「旧存档」触发预设刷新，把用户只调了顺序的改动冲掉
   return normalize({ characters: freshDefaultCharacters(), sets: defaultSets(), planCfg: {},
-                     _subEpoch: SUB_EPOCH, _metaEpoch: META_EPOCH, _srcMigrated: true });
+                     _subEpoch: SUB_EPOCH, _metaEpoch: META_EPOCH, _srcMigrated: true,
+                     _setOrderEpoch: SET_ORDER_EPOCH });
 }
 
 /* 默认套装列表（内置套装 + 空自定义列表）。
@@ -592,6 +609,29 @@ function defaultSets() {
     pos4: (s.pos4 || []).slice(), pos4kw: (s.pos4kw || []).slice(),
     builtin: true, hidden: false,
   }));
+}
+/* 图鉴位次：内置套装在 SETS 里的声明顺序（= 米游社观测枢圣遗物图鉴顺序，新版本在最前）。
+ * 自定义套装不在 SETS 里 → Infinity（排在内置之后）。 */
+const SET_CATALOG_RANK = new Map(SETS.map((s, i) => [s.name, i]));
+function setCatalogRank(s) {
+  const i = SET_CATALOG_RANK.get(s && (s.skey || s.name));
+  return i === undefined ? Infinity : i;
+}
+/* 补进缺失的内置套装时按图鉴位次插回原位（不能 push 到末尾，否则方案页「图鉴」顺序错位）：
+ * 插在第一个图鉴位次更靠后的内置套装之前；没有就排在最后一个内置套装之后。 */
+function insertBuiltinByCatalog(list, rec) {
+  const rank = setCatalogRank(rec);
+  let pos = -1;
+  for (let i = 0; i < list.length; i++) {
+    if (list[i].builtin && setCatalogRank(list[i]) > rank) { pos = i; break; }
+  }
+  if (pos < 0) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (list[i].builtin) { pos = i + 1; break; }
+    }
+    if (pos < 0) pos = list.length;
+  }
+  list.splice(pos, 0, rec);
 }
 
 function sameJson(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -1099,7 +1139,7 @@ function normalize(o) {
         if (ex.builtin && !(ex[k] || []).length && (s[k] || []).length) ex[k] = s[k].slice();
       });
     } else {
-      o.sets.push({
+      insertBuiltinByCatalog(o.sets, {
         skey: s.name, name: s.name, bonus: s.bonus, bonus4: s.bonus4 || '',
         pos2: (s.pos2 || []).slice(), pos2kw: (s.pos2kw || []).slice(),
         pos4: (s.pos4 || []).slice(), pos4kw: (s.pos4kw || []).slice(),
@@ -6575,7 +6615,8 @@ function bind() {
   $('#btnReset').onclick = () => {
     if (!confirm('恢复内置默认角色库与套装列表、清除你的全部自定义修改（相当于硬刷新）？\n\n提示：浏览器普通「刷新」不会清本地存档，所以旧数据 / 乱码会一直留着；这个按钮能彻底重置。')) return;
     state = normalize({ characters: freshDefaultCharacters(), sets: defaultSets(), planCfg: {}, setShort: {},
-                         _subEpoch: SUB_EPOCH, _metaEpoch: META_EPOCH, _srcMigrated: true });
+                         _subEpoch: SUB_EPOCH, _metaEpoch: META_EPOCH, _srcMigrated: true,
+                         _setOrderEpoch: SET_ORDER_EPOCH });
     syncSetShorts();
     save(); renderChars(); renderPlan(); renderSubs(); renderSets();
     toast('已恢复默认库');
@@ -6598,7 +6639,7 @@ function bind() {
     SETS.forEach(s => {
       const cur = state.sets.find(x => x.builtin && (x.skey === s.name || x.name === s.name));
       if (cur) { if (cur.hidden) { cur.hidden = false; n++; } }
-      else { state.sets.push({ skey: s.name, name: s.name, bonus: s.bonus, bonus4: s.bonus4 || '', builtin: true, hidden: false }); n++; }
+      else { insertBuiltinByCatalog(state.sets, { skey: s.name, name: s.name, bonus: s.bonus, bonus4: s.bonus4 || '', builtin: true, hidden: false }); n++; }
     });
     save(); renderSets(); renderPlan(); renderChars();
     toast(n ? `已恢复 ${n} 个内置套装` : '内置套装已全部在列表中');
