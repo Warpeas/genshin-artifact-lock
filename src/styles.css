@@ -1274,9 +1274,7 @@ html[lang="en"] .gp-subline .gp-lab{white-space:normal;}
 .loose-build-card>div:first-child{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;}
 .loose-build-card>div:first-child b{color:var(--gold2);}
 .loose-build-card>div:first-child span{color:var(--txt2);}
-.loose-build-main{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;color:var(--txt2);}
-.loose-build-main span{white-space:nowrap;}
-.loose-build-main i{margin-right:3px;color:var(--txt3);font-style:normal;}
+.loose-build-card>div:first-child .loose-build-alt{font-size:10px;padding:1px 6px;border-radius:var(--r-pill);background:var(--panel2);line-height:1.5;}
 .loose-build-card p{margin:4px 0 0;color:var(--txt3);}
 
 table.tbl{width:100%;border-collapse:collapse;font-size:var(--fs-sm);font-variant-numeric:tabular-nums;}

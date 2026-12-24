@@ -347,3 +347,135 @@ production.state.characters[2].enabled = true;
 production.state.looseMerge[scope] = [];
 assert.equal(production.looseBuildDirections('sands', 'atkP', true).directions.length, 3);
 console.log('PASS: off-piece merges combine and split groups, deduplicate members, and ignore stale or differently scoped merges.');
+
+// 散件索引 3 条基准（放宽版）：前 3 条普通追加属性作核心，3 条里重合 2 条即兼容。
+const headThreeA = { ...role('headThreeA', ['cr', 'cd', 'atkP', 'er']), subs: { cr: 1, cd: 1, atkP: 0.72, er: 0.72 } };
+const headThreeB = { ...role('headThreeB', [{id: 'cr', op: '>'}, {id: 'cd', op: '='}, {id: 'em', op: '>'}, {id: 'er', op: '>' }]), subs: { cr: 1, cd: 1, em: 0.72, er: 0.72 } };
+assert.deepEqual(canonical(partitions([headThreeA, headThreeB])), ['headThreeA,headThreeB']);
+assert.equal(canonical(Array.from(production.naturalClusters([headThreeA, headThreeB], 3), group => Array.from(group)))[0], 'headThreeA,headThreeB',
+  'relaxed baseline 3 merges cores that share 2 of their first 3 ordinary substats');
+const headOneA = { ...role('headOneA', ['cr', 'cd', 'atkP', 'er']), subs: { cr: 1, cd: 1, atkP: 0.72, er: 0.72 } };
+const headOneB = { ...role('headOneB', ['cr', 'em', 'hpP', 'er']), subs: { cr: 1, em: 1, hpP: 0.72, er: 0.72 } };
+assert.equal(Array.from(production.naturalClusters([headOneA, headOneB], 3), group => Array.from(group).map(r => r.name).join(',')).sort().join('|'), 'headOneA|headOneB',
+  'baseline 3 still rejects cores that share only 1 of their first 3 ordinary substats');
+
+// 2 条基准（锁定方案页）保持原样：前 2 条全重合才并。
+const splitA = build([{ id: 'cr', op: '>' }, { id: 'cd', op: '=' }, { id: 'atkP', op: '>' }, { id: 'er', op: '>' }]);
+const splitB = build([{ id: 'cr', op: '>' }, { id: 'cd', op: '=' }, { id: 'em', op: '>' }, { id: 'er', op: '>' }]);
+production.state = { characters: [
+  { name: 'A', enabled: true, builds: [splitA] },
+  { name: 'B', enabled: true, builds: [splitB] },
+], looseMerge: {} };
+assert.equal(production.looseBuildDirections('sands', 'atkP', true).directions.length, 1,
+  'relaxed baseline 3 merges cores sharing cr+cd');
+// 2 条基准（前置词条不同）会拆；放宽的 3 条基准看前 3 条，重合 2 条就并。
+const looseA = build([{ id: 'cr', op: '>' }, { id: 'cd', op: '>' }, { id: 'hpP', op: '>' }, { id: 'defP', op: '>' }]);
+const looseB = build([{ id: 'cd', op: '>' }, { id: 'hpP', op: '>' }, { id: 'em', op: '>' }]);
+production.state = { characters: [
+  { name: 'A', enabled: true, builds: [looseA] },
+  { name: 'B', enabled: true, builds: [looseB] },
+], looseMerge: {} };
+assert.equal(production.looseBuildDirections('sands', 'atkP', true, { base: 2 }).directions.length, 2);
+assert.equal(production.looseBuildDirections('sands', 'atkP', true).directions.length, 1,
+  'off-piece index defaults to the relaxed 3-substat baseline; plan merging still keeps 2');
+console.log('PASS: relaxed 3-substat off-piece baseline (2 of 3 shared) while plan merging keeps 2.');
+
+const profileStart = app.indexOf('function looseBuildSubsOf(');
+const profileEnd = app.indexOf('function renderLooseDirection(', profileStart);
+assert(profileStart >= 0 && profileEnd > profileStart, 'off-piece build grouping block must remain extractable');
+const profileBlock = app.slice(profileStart, profileEnd);
+assert(!profileBlock.includes('buildSetsLabel'), 'off-piece build cards must not show set names');
+vm.runInContext(profileBlock, production);
+production.esc = s => String(s == null ? '' : s);
+const mkBuild = (sets, sands, subs) => ({
+  sets, priority: 'main',
+  main: { sands, goblet: [], circlet: [] },
+  subs: subs.map(item => ({ req: false, opt: false, op: '>', ...item })),
+});
+const dilucMain = [{ stat: 'atkP', rank: 1 }, { stat: 'em', rank: 2 }];
+const dilucSubs = [
+  { id: 'cr', op: '>' }, { id: 'cd', op: '=' }, { id: 'atkP', op: '>' }, { id: 'em', op: '>' },
+];
+const groupedBuilds = production.looseBuildGroups([
+  { build: mkBuild(['炽烈的炎之魔女'], dilucMain, dilucSubs), buildIndex: 0, mainRank: 1 },
+  { build: mkBuild(['长夜之誓'], dilucMain.map(x => ({ ...x })), dilucSubs.map(x => ({ ...x }))), buildIndex: 1, mainRank: 1 },
+  { build: mkBuild(['战狂'], dilucMain, dilucSubs.map(x => (x.id === 'cd' ? { ...x, op: '>' } : x))), buildIndex: 2, mainRank: 1 },
+  { build: mkBuild(['其他套装'], dilucMain.slice().reverse(), dilucSubs.slice().reverse()), buildIndex: 3, mainRank: 1 },
+  { build: mkBuild(['另一套冠'], [{ stat: 'atkP', rank: 2 }], dilucSubs), buildIndex: 4, mainRank: 2 },
+  { build: mkBuild(['带必需'], dilucMain, dilucSubs.map(x => (x.id === 'atkP' ? { ...x, req: true } : x))), buildIndex: 5, mainRank: 1 },
+]);
+assert.equal(groupedBuilds.length, 2, 'only sub-stat demand (incl. marks) splits cards; sets / mains / order are ignored');
+assert.equal(groupedBuilds[0].roles.length, 5);
+assert.equal(groupedBuilds[1].roles.length, 1);
+assert.equal(JSON.stringify(groupedBuilds.map(group => group.roles[0].buildIndex)), '[0,5]');
+const cardsHtml = groupedBuilds.map((group, i) => production.looseBuildHtml(group, i));
+assert(cardsHtml[0].includes('配装 1') && cardsHtml[1].includes('配装 2'), 'merged cards are numbered');
+assert(!cardsHtml.join('').includes('loose-build-main'), 'cards only show sub-stat demand, no main stats');
+assert(!cardsHtml.join('').includes('炽烈的炎之魔女') && !cardsHtml.join('').includes('战狂'), 'set names are not rendered');
+assert(cardsHtml[1].includes('★攻击力%'), 'marks still render');
+assert(!cardsHtml[0].includes('备选'), 'mixed primary/secondary cards must not carry the alt tag');
+assert(cardsHtml[0].includes('追加属性：'), 'card label prints the full 追加属性 wording');
+
+const altCard = production.looseBuildGroups([
+  { build: mkBuild(['A'], dilucMain, dilucSubs), buildIndex: 0, mainRank: 2 },
+  { build: mkBuild(['B'], dilucMain, dilucSubs), buildIndex: 1, mainRank: 3 },
+]);
+assert.equal(altCard.length, 1);
+const altHtml = production.looseBuildHtml(altCard[0], 0);
+assert(altHtml.includes('备选'), 'a card whose main stat is only a secondary choice carries the alt tag');
+console.log('PASS: off-piece popup shows only sub-stat demand per main stat, numbers cards, and tags alt main stats.');
+
+// 稳定化：贪心「先并谁」不再决定成员归属（理之冠·治疗加成，未计入备选，放宽的 3 条基准）。
+const healChars = vm.runInContext('buildDefaultCharacters()', production).map(c => ({ ...c, enabled: true }));
+production.state = { characters: healChars, looseMerge: {} };
+const healDirs = production.looseBuildDirections('circlet', 'heal', false);
+assert.equal(healDirs.directions.length, 4, 'heal circlet settles into 4 directions after stabilization');
+const healSets = healDirs.directions.map(d => d.members.map(p => p.name).sort()).map(m => m.join(',')).sort();
+const healBig = healDirs.directions.find(d => d.members.some(p => p.name === '瑶瑶'));
+assert.equal(healBig.members.length, 10, '瑶瑶 joins the 10-member hp+er group instead of staying with 早柚');
+const healAtk = healDirs.directions.find(d => d.members.some(p => p.name === '早柚'));
+assert.equal(healAtk.members.length, 5, '早柚 joins the 5-member er+atk group');
+assert(healAtk.members.some(p => p.name === '七七'));
+assert.equal(healSets.length, new Set(healSets).size);
+production.state = { characters: healChars.slice().reverse(), looseMerge: {} };
+const healRev = production.looseBuildDirections('circlet', 'heal', false).directions
+  .map(d => d.members.map(p => p.name).sort().join(',')).sort();
+assert.deepEqual(healRev, healSets, 'stabilized clustering is independent of input order');
+console.log('PASS: off-piece clustering stabilizes merge-order artifacts (瑶瑶 → 生命+充能, 早柚 → 充能+攻击).');
+
+// 全量散件范围（3 部位 × 各主属性 × 含/不含备选）核对：稳定化后结果与输入顺序无关、每组仍是完整链接。
+const allChars = vm.runInContext('buildDefaultCharacters()', production).map(c => ({ ...c, enabled: true }));
+const scopeSig = chars => {
+  production.state = { characters: chars, looseMerge: {} };
+  const out = {};
+  for (const slot of ['sands', 'goblet', 'circlet']) for (const main of vm.runInContext(`MAIN_STATS['${slot}'].map(x => x.id)`, production)) {
+    for (const alt of [false, true]) {
+      const d = production.looseBuildDirections(slot, main, alt);
+      if (!d.characterCount) continue;
+      out[`${slot}/${main}/${alt}`] = d.directions.map(x => x.members.map(p => p.name).sort().join(',')).sort().join(' || ');
+    }
+  }
+  return out;
+};
+const sigForward = scopeSig(allChars);
+const sigBackward = scopeSig(allChars.slice().reverse());
+assert.deepEqual(Object.keys(sigForward).sort(), Object.keys(sigBackward).sort());
+let scopeDiffs = 0;
+Object.keys(sigForward).forEach(k => { if (sigForward[k] !== sigBackward[k]) scopeDiffs++; });
+assert.equal(scopeDiffs, 0, 'every off-piece scope must be independent of input order after stabilization');
+production.state = { characters: allChars, looseMerge: {} };
+let badPairs = 0, checkedPairs = 0;
+for (const slot of ['sands', 'goblet', 'circlet']) for (const main of vm.runInContext(`MAIN_STATS['${slot}'].map(x => x.id)`, production)) {
+  for (const alt of [false, true]) {
+    const d = production.looseBuildDirections(slot, main, alt);
+    for (const dir of d.directions) {
+      const withSubs = dir.roles.filter(r => r.subList.length);
+      for (let i = 0; i < withSubs.length; i++) for (let j = i + 1; j < withSubs.length; j++) {
+        checkedPairs++;
+        if (!production.mergePairCompatible(withSubs[i], withSubs[j], 3)) badPairs++;
+      }
+    }
+  }
+}
+assert.equal(badPairs, 0, `stabilized off-piece clusters must stay complete-link (checked ${checkedPairs} pairs)`);
+console.log(`PASS: all ${Object.keys(sigForward).length} off-piece scopes are input-order independent and complete-link after stabilization (${checkedPairs} pairs).`);

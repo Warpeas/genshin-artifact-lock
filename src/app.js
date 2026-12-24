@@ -1964,11 +1964,11 @@ function mergeItemsOf(role) {
   return [...byId.values()];
 }
 
-function mergeHeadOf(role) {
+function mergeHeadOf(role, base = 2) {
   const items = mergeItemsOf(role);
   const head = new Set();
   const ordinary = items.filter(item => !item.opt);
-  const initialCount = Math.min(2, ordinary.length);
+  const initialCount = Math.min(base, ordinary.length);
   for (let i = 0; i < initialCount; i++) head.add(ordinary[i].id);
   let last = initialCount - 1;
   while (last >= 0 && last + 1 < ordinary.length && ordinary[last + 1].op === '=') {
@@ -1979,13 +1979,16 @@ function mergeHeadOf(role) {
   return head;
 }
 
-/* 高优先需求有足够重合即可；次要属性不同仍可合并。 */
-function coreCanMerge(A, B) {
+/* 高优先需求有足够重合即可；次要属性不同仍可合并。
+ * base = 核心词条基准数（锁定方案 2 / 散件索引 3）。
+ * 散件索引放宽：3 条基准下，核心 3 条里重合 2 条就算兼容（门槛取 base-1）；
+ * 锁定方案的 2 条基准不受影响，仍要 2 条全重合。 */
+function coreCanMerge(A, B, base = 2) {
   if (!A.size || !B.size) return false;
   let inter = 0;
   A.forEach(id => { if (B.has(id)) inter++; });
   if (!inter) return false;
-  const need = Math.min(2, Math.min(A.size, B.size));
+  const need = Math.min(base >= 3 ? base - 1 : base, Math.min(A.size, B.size));
   return inter >= need && (inter / A.size) >= 0.5 && (inter / B.size) >= 0.5;
 }
 
@@ -1997,10 +2000,10 @@ function sameShortNeedSet(a, b) {
   return aIds.size === bItems.length && bItems.every(item => aIds.has(item.id));
 }
 
-function mergePairCompatible(a, b) {
+function mergePairCompatible(a, b, base = 2) {
   const hasManualRules = a.subRuleSource === 'manual' || b.subRuleSource === 'manual';
   if (!hasManualRules && sameShortNeedSet(a, b)) return true;
-  return coreCanMerge(mergeHeadOf(a), mergeHeadOf(b));
+  return coreCanMerge(mergeHeadOf(a, base), mergeHeadOf(b, base), base);
 }
 
 function clusterKey(group) {
@@ -2013,8 +2016,9 @@ function clusterKey(group) {
 }
 
 /* 完整链接聚类：预计算角色对兼容性与相似度，合并时以矩阵更新等价的组间结果，
- * 避免每轮重复遍历所有跨组角色对；排序、兼容判据与输入顺序 tie-break 保持不变。 */
-function naturalClusters(roles) {
+ * 避免每轮重复遍历所有跨组角色对；排序、兼容判据与输入顺序 tie-break 保持不变。
+ * 贪心只决定「先并谁」；合并完再做一遍确定性稳定化，把「合并先后」对成员归属的影响消掉。 */
+function naturalClusters(roles, base = 2) {
   const inputOrder = new Map(roles.map((role, index) => [role, index]));
   const groups = roles.map(role => ({ roles: [role] }));
   const keys = groups.map(clusterKey);
@@ -2023,10 +2027,12 @@ function naturalClusters(roles) {
 
   for (let i = 0; i < roles.length; i++) {
     for (let j = i + 1; j < roles.length; j++) {
-      compatible[i][j] = compatible[j][i] = mergePairCompatible(roles[i], roles[j]);
+      compatible[i][j] = compatible[j][i] = mergePairCompatible(roles[i], roles[j], base);
       scores[i][j] = scores[j][i] = roleSimilarity(roles[i], roles[j]);
     }
   }
+  const roleCompat = compatible.map(row => row.slice());   // 单角色×单角色的兼容阵（后面会被合并矩阵覆写，先存一份）
+  const roleKeys = keys.slice();                          // 单角色规范化签名（不用输入顺序）
 
   while (groups.length > 1) {
     let best = null;
@@ -2063,7 +2069,59 @@ function naturalClusters(roles) {
     scores.forEach(row => row.splice(best.j, 1));
   }
 
-  return groups.map(group => group.roles);
+  /* 稳定化（消除「先并谁」的影响）：贪心先从最相似的一对开始并，可能会阻断别人的去处
+   * （例：早柚 与 瑶瑶更相似先并成一个 2 人组，之后 早柚 因同组有 瑶瑶 而进不了「充能+攻击」组）。
+   * 这里只根据兼容关系做确定性局部调整：
+   *   - 两个组全兼容 → 并（组内兼容对子数 +|A|×|B|）
+   *   - 一个角色能整体搬到另一个全兼容的组，且组内兼容对子数严格变多（目标组人数 ≥ 原组人数） → 搬
+   * 每次取收益最大的动作；收益相同按规范化签名（角色 / 组签名，不含输入顺序）取最小。
+   * 对子数严格上升 → 必定停止；结果不再取决于合并的先后。 */
+  const buckets = groups.map(group => group.roles.map(role => inputOrder.get(role)).sort((x, y) => x - y));
+  const bucketKey = bucket => bucket.map(idx => roleKeys[idx]).sort().join('\u001f');
+  for (let guard = 0; guard < 10000; guard++) {
+    const ck = buckets.map(bucketKey);
+    let best = null;
+    const consider = (gain, tie, action) => {
+      if (!best || gain > best.gain || (gain === best.gain && tie < best.tie)) best = { gain, tie, action };
+    };
+    for (let i = 0; i < buckets.length; i++) {
+      for (let j = i + 1; j < buckets.length; j++) {
+        const A = buckets[i], B = buckets[j];
+        let ok = true;
+        for (let x = 0; x < A.length && ok; x++) {
+          for (let y = 0; y < B.length; y++) if (!roleCompat[A[x]][B[y]]) { ok = false; break; }
+        }
+        if (!ok) continue;
+        const tie = ck[i] < ck[j] ? ck[i] + '\u001e' + ck[j] : ck[j] + '\u001e' + ck[i];
+        consider(A.length * B.length, tie, { type: 'merge', i, j });
+      }
+    }
+    for (let a = 0; a < buckets.length; a++) {
+      const A = buckets[a];
+      if (A.length < 2) continue;
+      for (let b = 0; b < buckets.length; b++) {
+        if (b === a) continue;
+        const B = buckets[b];
+        for (const x of A) {
+          if (!B.every(y => roleCompat[x][y])) continue;
+          const gain = B.length - (A.length - 1);
+          if (gain <= 0) continue;
+          consider(gain, roleKeys[x] + '>' + ck[b], { type: 'move', a, b, x });
+        }
+      }
+    }
+    if (!best) break;
+    if (best.action.type === 'merge') {
+      buckets[best.action.i] = buckets[best.action.i].concat(buckets[best.action.j]);
+      buckets.splice(best.action.j, 1);
+    } else {
+      const { a, b, x } = best.action;
+      buckets[a] = buckets[a].filter(v => v !== x);
+      buckets[b].push(x);
+    }
+  }
+
+  return buckets.map(bucket => bucket.sort((x, y) => x - y).map(idx => roles[idx]));
 }
 
 /* ②-a 一组角色在某部位的主属性计票
@@ -5226,7 +5284,9 @@ function applyLooseMerges(groups, merges) {
   return merged.concat(base.filter(group => !consumed.has(group.key)));
 }
 
-function looseBuildDirections(slot, mainId, includeAlt) {
+function looseBuildDirections(slot, mainId, includeAlt, opts) {
+  // 散件索引聚类以「前 3 条普通追加属性」为基准（锁定方案页仍保持 2 条）；opts.base 仅用于实验对比
+  const base = opts && opts.base != null ? opts.base : 3;
   const matched = [];
   state.characters.filter(c => c.enabled).forEach((c, charIndex) => {
     (c.builds || []).forEach((b, buildIndex) => {
@@ -5262,7 +5322,7 @@ function looseBuildDirections(slot, mainId, includeAlt) {
 
   const withSubs = matched.filter(r => r.subList.length);
   const withoutSubs = matched.filter(r => !r.subList.length);
-  const groups = withSubs.length ? naturalClusters(withSubs) : [];
+  const groups = withSubs.length ? naturalClusters(withSubs, base) : [];
   if (withoutSubs.length) groups.push(withoutSubs);
   const scope = looseScopeKey(slot, mainId, includeAlt);
   const mergedGroups = applyLooseMerges(groups, (state.looseMerge || {})[scope]);
@@ -5345,22 +5405,65 @@ function looseMemberId(person) {
   return person.looseId;
 }
 
-function looseBuildHtml(role) {
-  const b = role.build;
-  const mains = ['sands', 'goblet', 'circlet'].map(slot => {
-    const values = ((b.main && b.main[slot]) || [])
-      .map(item => mainStatName(slot, item.stat)).join(' / ');
-    return values ? `<span><i>${esc(slotShortName(slot))}</i>${esc(values)}</span>` : '';
-  }).filter(Boolean).join('');
-  const subs = (b.subs || []).map(item => {
-    const mark = item.req ? '★' : (item.opt ? '◇' : '');
-    return mark + subStatName(item.id);
+/* 散件索引浮窗：在「部位 × 主属性」这一格里，只看这套散件的**追加属性需求**——
+ * 不看原套装、不看名次先后（`=` / `>` 与排列顺序），也不看其它部位的主属性：
+ * 各套在当前主属性下的追加属性需求（含 ★ / ◇）集合一样，就并成一张卡，
+ * 卡片直接按序号标「配装 1 / 2 …」；该主属性在这些配装里只是次选时，卡头才标「备选」。 */
+function looseBuildSubsOf(role) {
+  return (role && (role.subList || (role.build && role.build.subs))) || [];
+}
+
+function looseBuildProfile(role) {
+  const subStats = looseBuildSubsOf(role)
+    .map(item => [item.id, !!item.req, !!item.opt])
+    .sort((x, y) => x[0].localeCompare(y[0]));
+  return JSON.stringify(subStats);
+}
+
+function looseBuildGroups(roles) {
+  const map = new Map();
+  (roles || []).forEach(role => {
+    const key = looseBuildProfile(role);
+    let group = map.get(key);
+    if (!group) { group = { key, roles: [] }; map.set(key, group); }
+    group.roles.push(role);
+  });
+  return [...map.values()]
+    .map(group => {
+      const order = Math.min(...group.roles.map(role => role.buildIndex || 0));
+      return { ...group, order };
+    })
+    .sort((a, b) => (a.order - b.order) || a.key.localeCompare(b.key));
+}
+
+/* 合并卡展示：只列当前主属性下的追加属性需求（按首套的原顺序起底，其余套里多出的词条补在后面；
+ * ★ / ◇ 取并集）；该主属性在合并的每一套里都是次选时才标「备选」。 */
+function looseBuildHtml(group, index = 0) {
+  const roles = group.roles.slice()
+    .sort((a, b) => (a.buildIndex || 0) - (b.buildIndex || 0));
+  const subOrder = [];
+  const marks = new Map();
+  roles.forEach(role => {
+    looseBuildSubsOf(role).forEach(item => {
+      if (!marks.has(item.id)) {
+        subOrder.push(item.id);
+        marks.set(item.id, { req: false, opt: false });
+      }
+      const mark = marks.get(item.id);
+      mark.req = mark.req || !!item.req;
+      mark.opt = mark.opt || !!item.opt;
+    });
+  });
+  const subs = subOrder.map(id => {
+    const mark = marks.get(id);
+    return (mark.req ? '★' : (mark.opt ? '◇' : '')) + subStatName(id);
   }).join(' / ');
+  const alt = roles.length > 0 && roles.every(role => role.mainRank > 1);
   return `
     <article class="loose-build-card">
-      <div><b>${esc(t('配装') + ' ' + (role.buildIndex + 1))}</b><span>${esc(buildSetsLabel(b) || t('未选套装'))}</span></div>
-      <div class="loose-build-main">${mains}</div>
-      ${subs ? `<p>${esc(t('追加'))}：${esc(subs)}</p>` : ''}
+      <div><b>${esc(t('配装') + ' ' + (index + 1))}</b>${alt
+        ? `<span class="loose-build-alt">${esc(t('备选'))}</span>` : ''}</div>
+      ${subs ? `<p>${esc(t('追加属性：'))}${esc(subs)}</p>` : ''}
     </article>`;
 }
 
@@ -5390,8 +5493,8 @@ function renderLooseDirection(direction, index, directions) {
   }));
 
   const memberDetails = person => {
+    // 展开后的名单只标「主属性次选 / 仅备选」这类例外信息；不再显示匹配了几组配装。
     const notes = [];
-    notes.push(tf('{n} 组配装', { n: person.buildCount }));
     if (person.mainRank > 1) notes.push(t('主属性次选'));
     if (!person.priorities.has('main')) notes.push(t('仅备选'));
     return notes.map(note => `<small>${esc(note)}</small>`).join('');
@@ -5484,7 +5587,10 @@ function fitLoosePreviews(box) {
     const expanded = preview.classList.contains('expanded');
     more.textContent = expanded ? t('收起') : t('展开');
     more.setAttribute('aria-expanded', String(expanded));
-    if (expanded) return;
+    if (expanded) { more.hidden = false; return; }
+    // 先让「展开」参与排版再量：否则按钮隐藏后可用宽度变大，量出来的结果不准
+    more.hidden = false;
+    let clipped = false;
     preview.querySelectorAll('.loose-group-summary').forEach(group => {
       const names = [...group.querySelectorAll('.loose-group-name')];
       names.forEach(name => { name.hidden = false; });
@@ -5493,7 +5599,9 @@ function fitLoosePreviews(box) {
       if (!names.length) return;
 
       const fits = () => group.scrollWidth <= group.clientWidth;
-      if (fits() || names.length === 1) return;
+      if (fits()) return;
+      clipped = true;
+      if (names.length === 1) return;
 
       remainder = document.createElement('span');
       remainder.className = 'pb-plus';
@@ -5507,6 +5615,8 @@ function fitLoosePreviews(box) {
         if (fits()) break;
       }
     });
+    // 角色都在显示范围内（没有任何人被 +N 收起）时，不需要「展开」按钮
+    more.hidden = !clipped;
   });
 }
 
@@ -5587,7 +5697,7 @@ function openLooseBuildTip(button) {
       <span class="ct-title">${esc(charName(person.name))} · ${esc(t('配装推荐'))}</span>
       <button type="button" class="ct-x" data-char-tip-close="1" aria-label="${esc(t('关闭'))}">×</button>
     </div>
-    <div class="loose-build-list">${person.builds.map(looseBuildHtml).join('')}</div>`;
+    <div class="loose-build-list">${looseBuildGroups(person.builds).map((group, i) => looseBuildHtml(group, i)).join('')}</div>`;
   box.classList.remove('hidden');
 
   const rect = button.getBoundingClientRect();
