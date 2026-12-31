@@ -1057,17 +1057,28 @@ function normalizeLooseMerge(raw) {
   return out;
 }
 
-/* 散件索引方向组的「启用」状态：{ scope: [未启用的方向组 key...] }，与 looseMerge 同 scope。
- *   只影响显示（未勾选的组灰显、只留标题行），不参与聚类计算；key 漂移（角色增删 / 重新聚类）时自动回落为启用 */
+/* 散件索引方向组的「启用」状态：{ scope: [未启用的方向组特征串...] }，与 looseMerge 同 scope。
+ *   只影响显示（未勾选的组灰显、只留标题行），不参与聚类计算；组在范围里找不到对应特征串时自动回落为启用。
+ *   v2026.12.31.2 起特征串 = 方向聚合属性（looseTraitKey），组成员增删不影响；旧版存过 clusterKey 快照串（以 [ 开头的 JSON），
+ *   在这里一次性清洗掉——它们匹配不上任何特征串，留着只是死数据 */
 function normalizeLooseOff(raw) {
   const out = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
   Object.entries(raw).forEach(([scope, keys]) => {
     if (!Array.isArray(keys)) return;
-    const valid = [...new Set(keys.filter(key => typeof key === 'string' && key))];
+    const valid = [...new Set(keys.filter(key =>
+      typeof key === 'string' && key && key[0] !== '[' && key[0] !== '{'))];
     if (valid.length) out[scope] = valid;
   });
   return out;
+}
+
+/* 方向组的持久化特征串：前 2 条核心词条（≥70% 组内人数）的词条 ID 串，与页面组名同源、不随界面语言变。
+ *   2026-12-31 全量实测（127 角色 / 48 范围 / 175 组）：0 撞串；词条全集类特征会撞（14 对且成员零重叠），
+ *   所以不用全集。若未来数据出现同范围同名组：停用状态在两组间联动（低频，勾回即恢复，可接受） */
+function looseTraitKey(direction) {
+  const core = direction.stats.filter(s => s.count / direction.members.length >= 0.7);
+  return ((core.length ? core : direction.stats).slice(0, 2).map(s => s.id).join('+')) || '(none)';
 }
 
 /* 某个「部位 × 主属性」范围下未启用的方向组 key 集合 */
@@ -1075,7 +1086,7 @@ function looseOffSet(scope) {
   return new Set(((state.looseOff || {})[scope]) || []);
 }
 
-/* 切换方向组启用状态：off=true 为不启用。全启用时清掉该 scope 的键，别留空数组 */
+/* 切换方向组启用状态：off=true 为不启用（key = looseTraitKey 特征串）。全启用时清掉该 scope 的键，别留空数组 */
 function looseToggleOff(scope, key, off) {
   const all = { ...(state.looseOff || {}) };
   const set = new Set(all[scope] || []);
@@ -5498,7 +5509,8 @@ function looseBuildHtml(group, index = 0) {
 }
 
 function renderLooseDirection(direction, index, directions, offSet) {
-  const off = !!(offSet && offSet.has(direction.key));
+  const trait = looseTraitKey(direction);
+  const off = !!(offSet && offSet.has(trait));
   const { members, stats, roles } = direction;
   const coreIds = new Set(stats
     .filter(stat => stat.count / members.length >= 0.7)
@@ -5593,7 +5605,7 @@ function renderLooseDirection(direction, index, directions, offSet) {
     <section class="loose-direction${off ? ' loose-off' : ''}">
       <div class="loose-direction-head">
         <label class="gp-adopt" title="${esc(t('取消勾选＝不启用这一方向：只留标题行，不删任何数据，随时勾回'))}">
-          <input type="checkbox" data-loose-off="${esc(direction.key)}"${off ? '' : ' checked'}>
+          <input type="checkbox" data-loose-off="${esc(trait)}"${off ? '' : ' checked'}>
           <span>${t('启用')}</span>
         </label>
         <strong>${esc(tf('第 {n} 组', { n: index + 1 }))} · ${esc(looseDirectionName(direction) || t('未设置追加属性偏好'))}</strong>
@@ -5781,7 +5793,7 @@ function renderLooseIndex(openMainId) {
   ]));
   box.innerHTML = stats.map(entry => {
     const offSet = offMap.get(entry.main.id);
-    const offCount = entry.directions.filter(d => offSet.has(d.key)).length;
+    const offCount = entry.directions.filter(d => offSet.has(looseTraitKey(d))).length;
     return `
     <details class="loose-main" data-loose-main="${esc(entry.main.id)}"${entry.main.id === openMainId ? ' open' : ''}>
       <summary>
