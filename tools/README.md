@@ -90,6 +90,7 @@ data.js 里的数据字段（note）和 JS 拼接的文案（「（任选N套）
 | `show_char.js` | **回读 `src/data.js` 的角色配装组**（手改数据后立刻验证用）。`node tools/show_char.js 薇斯纳`；`--set 套装名` / `--sub cr` / `--manual` / `--heuristic` / `--count`。只读、不联网、不构建 | 终端 |
 | `verify_change.js` | **改完数据的一键门禁**：`node tools/verify_change.js 薇斯纳 梦见月瑞希`（`--no-build` 跳过打包）。依次跑 `node --check` ×2 → show_char 回读 → check_data 硬门禁 → build.js（含版本日期 warn 判定）→ 产物是否比 src 新 → check_card_labels `--built` → `git status` 干净度 → 版本三处一致（src / CHANGELOG[0] / 产物）。全 PASS 才提交 | 终端 PASS/FAIL 表，失败退出码非 0 |
 | `install_skill.js` | 把仓库 `skills/` 装到 WorkBuddy 能发现的位置：`node tools/install_skill.js`（默认用户级 `~/.workbuddy/skills/`）\| `--project` 装项目级 \| `--list` \| `--uninstall`。**仓库内是单一事实源**，装完需新开会话才被识别；改完技能源码重跑即同步（整目录替换，不残留旧文件） | 终端 |
+| `good_to_lock.js` | **离线圣遗物判定器（游戏联动 A 路线）**：`node tools/good_to_lock.js <good.json> [--rules plan-rules.json] [--out-dir DIR] [--min-rarity 5] [--unlock] [--dry-run]`。吃 `yas-lock` 扫出的 GOOD 背包快照 + 网页「导出规则 JSON」生成的 `plan-rules.json`，逐件按「套装方案 → 散件保留规则 → 散件索引」判定，产出 `lock.json`（yas-lock V2）与 `verdict.json`。默认只加锁、绝不主动解锁；已锁定 / 已装备件写 `validation` 保护。**红线：`lock.json` 的 index 是 good.json 原始下标，禁止排序或过滤后再跑** | `lock.json`、`verdict.json` |
 
 ## 副词条分级校准（`fetch_guide_subtiers.py`）
 
