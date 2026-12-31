@@ -1203,6 +1203,11 @@ html[lang="en"] .gp-subline .gp-lab{white-space:normal;}
  * 散件需求索引
  * ============================================================ */
 .loose-toolbar{margin:12px 0;}
+/* 分组（通用主属性 / 各部位特有主属性 / 固定主属性） */
+.loose-group{margin-top:14px;}
+.loose-group:first-child{margin-top:4px;}
+.loose-group-title{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px;margin:0 0 2px;color:var(--txt2);font-size:var(--fs-sm);letter-spacing:.02em;}
+.loose-group-hint{color:var(--txt3);font-size:var(--fs-xs);font-weight:400;}
 .loose-main{margin-top:9px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:var(--panel);}
 .loose-main>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;cursor:pointer;list-style:none;}
 .loose-main>summary::-webkit-details-marker{display:none;}
@@ -1281,6 +1286,7 @@ html[lang="en"] .gp-subline .gp-lab{white-space:normal;}
 .loose-build-card>div:first-child{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;}
 .loose-build-card>div:first-child b{color:var(--gold2);}
 .loose-build-card>div:first-child span{color:var(--txt2);}
+.loose-build-card>div:first-child .loose-build-slot{color:var(--txt3);font-size:var(--fs-xs);}
 .loose-build-card>div:first-child .loose-build-alt{font-size:10px;padding:1px 6px;border-radius:var(--r-pill);background:var(--panel2);line-height:1.5;}
 .loose-build-card p{margin:4px 0 0;color:var(--txt3);}
 

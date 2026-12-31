@@ -86,6 +86,7 @@ genshin-artifact-lock/
     ├── show_char.js             回读 RAW_CHARS 配装组（`--set` / `--sub` / `--manual` / `--count`）
     ├── verify_change.js         ★ 改完数据的一键门禁（语法 / 回读 / 自检 / 构建 / 回归 / 干净度 / 版本一致）
     ├── install_skill.js         把 skills/ 装到 ~/.workbuddy/skills/（--project / --list / --uninstall）
+    ├── good_to_lock.js          离线判定器：good.json + plan-rules.json → lock.json(V2) / verdict.json
     ├── README.md              工具链说明
     └── out/                   产物与缓存（*cache*/ 已 gitignore）
 ```
@@ -235,7 +236,9 @@ genshin-artifact-lock/
 - **稳定化（`naturalClusters()` 贪心之后的确定性局部调整）**：只要「两组全兼容 → 并」或「某个角色能整体搬进另一个全兼容组、且组内兼容对子数严格变多（目标组人数 ≥ 原组人数）→ 搬」的动作还能做，就反复做（收益最大优先，同收益按 `clusterKey` 最小）；每步对子数严格上升、必然收敛，结果不再取决于「先并谁」。改兼容判据 / 改动 `roleCompat` 时这段也要一起验证（`tools/check_merge_clusters.js` 有输入顺序无关断言）。
 - 自动聚类不再因候选超过软上限而绕过兼容判据强行合并；次要属性不同仍可合并，由方案内偏好分组展示。
 
-- **散件索引浮窗的配装卡**（`looseBuildGroups` / `looseBuildProfile` / `looseBuildHtml`）：在「部位 × 主属性」这一格里**只展示该主属性下的追加属性需求**（用 `role.subList`），不再列三部位主属性、不列套装名。分组只看追加属性集合（含 ★ / ◇），不看套装、主属性、名次先后（`=` / `>` 与顺序）；卡片标「配装 1 / 2 …」，该主属性在所有被合并配装里都是次选（`mainRank > 1`）时卡头才加「备选」。不要再把主属性或套装名加回分组 key（会把同需求的卡拆开）。
+- **散件索引浮窗的配装卡**（`looseBuildGroups` / `looseBuildProfile` / `looseBuildHtml`）：只展示该主属性下的追加属性需求（用 `role.subList`），不再列三部位主属性、不列套装名。分组只看追加属性集合（含 ★ / ◇），不看套装、主属性、名次先后（`=` / `>` 与顺序）；卡片标「配装 1 / 2 …」，该主属性在所有被合并配装里都是次选（`mainRank > 1`）时卡头才加「备选」，并在卡头标命中部位（`role.slots` → 「时之沙 / 空之杯」「花 / 羽」）。不要再把主属性或套装名加回分组 key（会把同需求的卡拆开）。
+- **散件索引分组（2026.12.31 改版）**：`loosePageGroups()` 生成四组——通用主属性（`looseCommonMainIds()` = 沙/杯/冠交集，`looseBuildDirections(三部位数组, main)` 取并集，同一「角色 × 配装」只收一次、`mainRank` 取跨部位最小）→ 各部位特有主属性（单部位）→ 固定主属性（`LOOSE_FIXED_KEY`，花 / 羽一格，恒命中全部配装、不剔除任何追加属性，整格是默认收起的 `<details>`）。**不要再改回按部位分页签**。`looseBuildDirections` 第一参接受 string 或数组；`scope` 由它自己算出并随结果返回（通用 `[common, main, alt]` / 固定 `[fixed, fixed, alt]` / 特有保持 `[slot, main, alt]`）。展示名 `looseDirectionName` 列**全部**核心词条；身份串 `looseTraitKey` 仍只取前 2 个核心词条（无序），同格撞串由 `looseTraitKeys` 按组序补 `#n` 后缀（渲染时写到 `direction._trait`，`data-loose-off` / `offSet` 都查它）。旧存档里「通用主属性 × 三部位」旧键在 `normalize()` 里由 `pruneLegacyLooseScopes` 一次清掉。
+  - ⚠️ `looseBuildDirections` / `naturalClusters(base=3)` 的调用段被 `tools/check_merge_clusters.js` 按 `function looseScopeKey(` 切片 eval：`LOOSE_COMMON_SLOTS` / `LOOSE_FIXED_KEY` 必须声明在 `looseScopeKey` 之后，挪到前面会让该回归报 `LOOSE_FIXED_KEY is not defined`。
 
 ### 4.5 i18n
 

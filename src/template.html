@@ -140,6 +140,7 @@
       <button id="btnCopyGame" class="btn primary">复制游戏内方案</button>
       <button id="btnCopyPlan" class="btn">复制清单</button>
       <button id="btnCsvPlan" class="btn">导出 CSV</button>
+      <button id="btnRulesJson" class="btn" data-en="Export rules JSON">导出规则 JSON</button>
       <button id="btnPrint" class="btn">打印 / 存 PDF</button>
     </div>
 
@@ -171,13 +172,8 @@
   <section id="tab-subs" class="tabpane">
     <div class="card">
       <h3>散件需求索引</h3>
-      <p class="muted small" data-en="Choose Sands, Goblet, or Circlet. For each main stat, view need types and characters by substat combination. Set bonuses are ignored; each character counts once per type but may appear in multiple types.">选择时之沙、空之杯或理之冠。每种主属性下，按追加属性组合查看不同需求类型与适用角色。忽略套装效果；同一类型内角色只计一次，同一角色可出现在多个类型。</p>
+      <p class="muted small" data-en="Browse off-piece needs by main stat: common main stats (Sands / Goblet / Circlet merged), slot-specific main stats, and the fixed-main-stat Flower / Plume. For each main stat, view need types and characters by substat combination. Set bonuses are ignored; each character counts once per type but may appear in multiple types.">按主属性分组查看散件需求：通用主属性（时之沙 / 空之杯 / 理之冠 并集）、各部位特有主属性，以及主属性固定的花 / 羽。每种主属性下，按追加属性组合查看不同需求类型与适用角色。忽略套装效果；同一类型内角色只计一次，同一角色可出现在多个类型。</p>
       <div class="toolbar wrap loose-toolbar">
-        <span class="seg" id="looseSlotTabs" role="tablist" aria-label="部位">
-          <button type="button" class="seg-btn active" data-loose-slot="sands" data-en="Sands" role="tab" aria-selected="true">时之沙</button>
-          <button type="button" class="seg-btn" data-loose-slot="goblet" data-en="Goblet" role="tab" aria-selected="false">空之杯</button>
-          <button type="button" class="seg-btn" data-loose-slot="circlet" data-en="Circlet" role="tab" aria-selected="false">理之冠</button>
-        </span>
         <label class="chk"><input type="checkbox" id="looseIncludeAlt" checked> 计入备选配装</label>
       </div>
       <div id="looseIndex"></div>

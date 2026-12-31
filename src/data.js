@@ -14,8 +14,20 @@
  *          数据管理页「更新日志」整表按大版本（每天一块）聚合，块内合并当天各小版本条目并去重。
  * 注意：本文件所有字符串都不得出现 script 结束标签（build.js 有检查，注释里也别写）。
  * ---------------------------------- */
-const APP_VERSION = '2026.12.31.3';
+const APP_VERSION = '2026.12.31.4';
 const CHANGELOG = [
+  {
+    v: '2026.12.31.4', date: '2026-12-31',
+    title: '散件索引改为按主属性分组：通用主属性并集 + 各部位特有 + 花 / 羽固定主属性',
+    items: [
+      '取消时之沙 / 空之杯 / 理之冠三个页签，改为按主属性分四组：通用主属性（攻击力% / 生命值% / 防御力% / 元素精通，三部位并集）、时之沙 · 特有主属性（元素充能效率）、空之杯 · 特有主属性（各元素伤害、物理伤害）、理之冠 · 特有主属性（暴击率 / 暴击伤害 / 治疗加成）。通用格同一「角色 × 配装」在多个部位命中只算一次，主属性名次取跨部位最小。',
+      '新增「固定主属性」组：生之花与死之羽合成一格「花 / 羽」——主属性游戏内恒定、不参与筛选，纯按追加属性聚合（不剔除同名词条）；整组默认折叠，摘要行为「花 / 羽 · 131 名角色 · 9 类需求」。',
+      '方向组名称改为列出全部核心词条（≥70% 成员共有的词条），不再截前 2 个：如花 / 羽的 99 人组为「暴击率 + 暴击伤害 + 攻击力%」，核心词条相同但成员不同的两组（元素精通 + 元素充能效率，14 人 / 4 人）由此可区分。',
+      '停用状态的特征串维持「核心前 2 词条（无序）」；同一格内出现撞串时按组序补 #1 / #2 后缀（花 / 羽下 em+er、cr+er 各一对），停用一组不再连坐另一组。',
+      '角色配装浮窗的每张配装卡补上命中的部位（如「时之沙 / 空之杯」「花 / 羽」）；成员名单仍不标角标。',
+      '旧存档清理：通用主属性原先按部位各存一份的合并 / 停用记录（沙 / 杯 / 冠 × 攻% 生% 防% 精通）作废；各部位特有主属性的记录与键保持不变。',
+    ],
+  },
   {
     v: '2026.12.31.3', date: '2026-12-31',
     title: '散件停用状态的特征串不再依赖词条排列顺序',
@@ -2869,8 +2881,14 @@ const T_UI_EN = {
 
   /* 散件需求索引 */
   '散件需求索引': 'Off-piece Demand Index',
-  '选择时之沙、空之杯或理之冠。每种主属性下，按追加属性组合查看不同需求类型与适用角色。忽略套装效果；同一类型内角色只计一次，同一角色可出现在多个类型。':
-    'Choose Sands, Goblet, or Circlet. For each main stat, view need types and characters by substat combination. Set bonuses are ignored; each character counts once per type but may appear in multiple types.',
+  '按主属性分组查看散件需求：通用主属性（时之沙 / 空之杯 / 理之冠 并集）、各部位特有主属性，以及主属性固定的花 / 羽。每种主属性下，按追加属性组合查看不同需求类型与适用角色。忽略套装效果；同一类型内角色只计一次，同一角色可出现在多个类型。':
+    'Browse off-piece needs by main stat: common main stats (Sands / Goblet / Circlet merged), slot-specific main stats, and the fixed-main-stat Flower / Plume. For each main stat, view need types and characters by substat combination. Set bonuses are ignored; each character counts once per type but may appear in multiple types.',
+  /* 分组标题（2026.12.31 改版：通用 / 各部位特有 / 固定） */
+  '通用主属性': 'Common main stats',
+  '时之沙 / 空之杯 / 理之冠 通用': 'Shared by Sands / Goblet / Circlet',
+  '{slot} · 特有主属性': '{slot} · slot-specific',
+  '固定主属性': 'Fixed main stats',
+  '花 / 羽': 'Flower / Plume',
   '启用角色后，这里会列出散件需求。': 'Enable characters to see their off-piece needs here.',
   '当前没有启用配装需要这个部位的主属性。': 'No enabled builds currently need a main stat for this slot.',
   '未设置追加属性偏好': 'No substat preferences provided',

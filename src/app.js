@@ -1087,18 +1087,56 @@ function looseTraitKey(direction) {
   return ((core.length ? core : direction.stats).slice(0, 2).map(s => s.id).sort().join('+')) || '(none)';
 }
 
+/* 同一格内多组撞同一个特征串时，按组序补 `#1 / #2` 后缀消歧（只在撞串时加后缀，没撞的格一个字符不变）。
+ *   花 / 羽固定主属性格（全部配装、无主属性）是第一个出现撞串的范围：两组都是「元素精通 + 元素充能效率」
+ *   核心（14 人 / 4 人）、两组都是「暴击率 + 元素充能效率」核心（3 人 / 2 人）。不加后缀时停用 4 人组
+ *   会把 14 人组一起灰掉（联动误伤）。
+ *   组序 = looseBuildDirections 的确定性排序（人数 → 词条权重 → 键），所以后缀可复现；
+ *   副作用：同串两组的人数次序互换时后缀互换，停用状态落到另一组（可勾回，属可恢复降级）。 */
+function looseTraitKeys(directions) {
+  const base = directions.map(d => looseTraitKey(d));
+  const total = new Map();
+  base.forEach(k => total.set(k, (total.get(k) || 0) + 1));
+  const seen = new Map();
+  return base.map(k => {
+    if (total.get(k) === 1) return k;
+    const n = (seen.get(k) || 0) + 1;
+    seen.set(k, n);
+    return k + '#' + n;
+  });
+}
+
 /* 某个「部位 × 主属性」范围下未启用的方向组 key 集合 */
 function looseOffSet(scope) {
   return new Set(((state.looseOff || {})[scope]) || []);
 }
 
-/* 切换方向组启用状态：off=true 为不启用（key = looseTraitKey 特征串）。全启用时清掉该 scope 的键，别留空数组 */
+/* 切换方向组启用状态：off=true 为不启用（key = looseTraitKey 特征串，撞串时带 #n 后缀）。全启用时清掉该 scope 的键，别留空数组 */
 function looseToggleOff(scope, key, off) {
   const all = { ...(state.looseOff || {}) };
   const set = new Set(all[scope] || []);
   if (off) set.add(key); else set.delete(key);
   if (set.size) all[scope] = [...set]; else delete all[scope];
   state.looseOff = all;
+}
+
+/* 散件索引 2026.12.31 改版：通用主属性（攻% 生% 防% 精通）原本按部位各占一格（scope = [sands|goblet|circlet, 主属性, alt]），
+ * 改版后三部位并成一格（scope = [common, 主属性, alt]）。旧存档里这三份旧键已无对应格，读取 / 导入时一次性清掉；
+ * 各部位特有主属性的旧键（如 [sands, er, alt]）原样保留 → 已保存的合并 / 停用状态不丢。 */
+function pruneLegacyLooseScopes(o) {
+  const common = looseCommonMainIds();
+  const isLegacy = scope => {
+    let k = null;
+    try { k = JSON.parse(scope); } catch (e) { return false; }
+    return Array.isArray(k) && LOOSE_COMMON_SLOTS.includes(k[0]) && common.includes(k[1]);
+  };
+  ['looseMerge', 'looseOff'].forEach(field => {
+    const src = o[field];
+    if (!src || typeof src !== 'object') return;
+    const out = {};
+    Object.keys(src).forEach(scope => { if (!isLegacy(scope)) out[scope] = src[scope]; });
+    o[field] = out;
+  });
 }
 
 /* 取某套装的 planCfg（不存在则返回空结构，调用方可安全读写后存回） */
@@ -1230,6 +1268,7 @@ function normalize(o) {
   o.planCfg = normalizePlanCfg(o.planCfg);
   o.looseMerge = normalizeLooseMerge(o.looseMerge);
   o.looseOff = normalizeLooseOff(o.looseOff);
+  pruneLegacyLooseScopes(o);   // 通用主属性改并集后，各部位旧格（沙/杯/冠 × 攻%生%防%精通）的合并 / 停用键作废
   delete o.planAssign;   // 旧字段（组指纹 → 槽位下标），已被 3 槽位限制一同废弃
   // 散件 / 过渡 保留规则：enabled = 启用的规则 id 列表，custom = 用户自定义规则
   o.keepRules = normalizeKeepRules(o.keepRules);
@@ -5197,6 +5236,101 @@ function mergeTargetLabel(q, no) {
 }
 
 /* 导出：游戏内锁定方案（可照搬进游戏） */
+/* GOOD 标准 statKey 映射（项目 id → GOOD key）。
+ * yas-lock / Genshin Optimizer 导出的 good.json 用 GOOD 标准 key，不是本项目的内部 id，
+ * 例如暴击率是 critRate_、攻击力% 是 atk_、元素精通是 eleMas。 */
+const GOOD_STAT_KEY = {
+  cr: 'critRate_', cd: 'critDMG_', atkP: 'atk_', hpP: 'hp_', defP: 'def_',
+  em: 'eleMas', er: 'enerRech_', atk: 'atk', hp: 'hp', def: 'def',
+  heal: 'healing_',
+  pyro: 'pyro_dmg_', hydro: 'hydro_dmg_', cryo: 'cryo_dmg_', electro: 'electro_dmg_',
+  anemo: 'anemo_dmg_', geo: 'geo_dmg_', dendro: 'dendro_dmg_', phys: 'physical_dmg_',
+};
+/* 官方英文名 → GOOD setKey：去空格 / 撇号 / 连字符后各单词首字母大写
+ * （Gladiator's Finale → GladiatorsFinale，Emblem of Severed Fate → EmblemOfSeveredFate） */
+function goodSetKeyOf(name) {
+  const en = SET_EN[name];
+  if (!en) return null;
+  return en.replace(/[^A-Za-z0-9\s'-]/g, '').split(/[\s'-]+/).filter(Boolean)
+    .map(w => w[0].toUpperCase() + w.slice(1)).join('');
+}
+
+/* 导出机器可读的「规则包」：与「复制游戏内方案」同口径（已采纳方案 + 启用的散件保留规则），
+ * 另附散件索引的启用方向，供 yas-lock 离线判定器与移动端执行器消费。
+ * 规则包只含条件，不含背包实例；逐件判定要配 good.json 一起跑。 */
+function planRulesJson() {
+  const includeAlt = $('#planAltBuild') ? $('#planAltBuild').checked : true;
+  const plan = computePlan(includeAlt);
+  const setPlans = {};
+
+  Array.from(plan.entries())
+    .filter(([, b]) => b.users.size > 0)
+    .sort((a, b) => (b[1].users.size - a[1].users.size) || a[0].localeCompare(b[0], 'zh'))
+    .forEach(([name, b]) => {
+      const chars = state.characters.filter(c => c.enabled && b.users.has(c.name));
+      const plans = adoptedPlans(chars, name).map(p => ({
+        id: p.key,
+        kind: p.kind === 'rule' ? 'rule' : 'char',
+        label: p.kind === 'rule' ? (p.ruleName || '散件规则') : (p.chars || []).map(c => c.name).join('、'),
+        sub: {
+          required: ((p.sub && p.sub.required) || []).slice(),
+          pool: ((p.sub && p.sub.pool) || []).slice(),
+          opt: ((p.sub && p.sub.opt) || []).map(x => Array.isArray(x) ? x[0] : x),
+          minHit: (p.sub && p.sub.minHit) || 0,
+        },
+        mains: Object.fromEntries(SLOTS.map(sd => [sd.id,
+          (p.mains && p.mains[sd.id] != null) ? (p.mains[sd.id] || []).slice() : null])),
+      }));
+      if (plans.length) {
+        setPlans[name] = { goodSetKey: goodSetKeyOf(name), need2: !!b.need2, plans };
+      }
+    });
+
+  const banned = new Set([FIXED_MAIN.flower, FIXED_MAIN.plume]);
+  const looseRules = activeKeepRules().map(r => {
+    const required = (r.required || []).filter(id => !banned.has(id)).slice(0, SUB_REQ_MAX);
+    const pool = (r.pool || []).filter(id => !banned.has(id));
+    return {
+      id: r.id, name: r.name, slot: r.slot, mains: (r.mains || []).slice(),
+      required, pool, minHit: Math.min(SUB_MIN_HIT_MIN, pool.length),
+    };
+  });
+
+  const looseIndex = [];
+  loosePageGroups().forEach(g => g.entries.forEach(entry => {
+    const { scope, directions } = looseBuildDirections(entry.slots, entry.mainId, includeAlt, {});
+    const off = looseOffSet(scope);
+    const keys = looseTraitKeys(directions);
+    directions.forEach((d, i) => {
+      if (off.has(keys[i])) return;
+      const core = d.stats.filter(s => s.count / d.members.length >= 0.7).map(s => s.id);
+      looseIndex.push({
+        mainId: entry.mainId,
+        slots: entry.slots,
+        name: looseDirectionName(d),
+        core: core.length ? core : d.stats.map(s => s.id),
+        chars: d.members.map(m => m.name),
+      });
+    });
+  }));
+
+  return {
+    format: 'GAL_RULES',
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    appVersion: APP_VERSION,
+    options: { includeAlt },
+    dict: {
+      slots: Object.fromEntries(SLOTS.map(s => [s.id, s.name])),
+      stats: { ...GOOD_STAT_KEY },
+      sets: Object.fromEntries(SET_NAMES.filter(n => goodSetKeyOf(n)).map(n => [n, goodSetKeyOf(n)])),
+    },
+    setPlans,
+    looseRules,
+    looseIndex,
+  };
+}
+
 function gamePlansToText() {
   const includeAlt = $('#planAltBuild').checked;
   const plan = computePlan(includeAlt);
@@ -5298,8 +5432,14 @@ function download(filename, content, mime) {
 
 /* ============================================================
  * 页面 ③：散件需求索引
+ * ------------------------------------------------------------
+ * 结构（2026.12.31 改版）：不再按部位分页签，改为按主属性分组 ——
+ *   ① 通用主属性：时之沙 / 空之杯 / 理之冠 共有（攻% 生% 防% 精通），取三部位并集；
+ *   ② 各部位特有主属性：时之沙（充能）/ 空之杯（元素伤、物伤）/ 理之冠（暴击率、暴击伤害、治疗加成）；
+ *   ③ 固定主属性：花 / 羽（主属性游戏内恒定，不参与筛选，纯按追加属性聚合，整组默认折叠）。
+ * 追加属性口径与改版前一致：取配装 subs、剔除当前主属性本身；通用格只是在多个部位命中时
+ * 同一「角色 × 配装」只收一次、主属性名次取跨部位最小。
  * ============================================================ */
-let looseIndexSlot = 'sands';
 let looseMemberSeq = 0;
 let looseMemberData = new Map();
 let looseStatSeq = 0;
@@ -5307,6 +5447,56 @@ let looseStatData = new Map();
 
 function looseScopeKey(slot, mainId, includeAlt) {
   return JSON.stringify([slot, mainId, !!includeAlt]);
+}
+
+const LOOSE_COMMON_SLOTS = ['sands', 'goblet', 'circlet'];   // 通用主属性的来源部位（并集）
+const LOOSE_FIXED_KEY = 'fixed';                             // 花 / 羽：主属性固定，纯按追加属性聚合
+
+/* 通用主属性 = 时之沙 / 空之杯 / 理之冠 三者共有的主属性（保持时之沙列表的声明顺序） */
+function looseCommonMainIds() {
+  const lists = LOOSE_COMMON_SLOTS.map(s => (MAIN_STATS[s] || []).map(m => m.id));
+  return lists[0].filter(id => lists.every(l => l.includes(id)));
+}
+
+/* 页面分组配置：通用主属性 → 各部位特有主属性 → 固定主属性（花 / 羽）。
+ * 只做配置，不算数据；renderLooseIndex 对每个 entry 调 looseBuildDirections。 */
+function loosePageGroups() {
+  const common = looseCommonMainIds();
+  const groups = [{
+    key: 'common',
+    title: t('通用主属性'),
+    hint: t('时之沙 / 空之杯 / 理之冠 通用'),
+    entries: common.map(id => ({
+      mainId: id,
+      slots: LOOSE_COMMON_SLOTS,
+      label: mainStatName('sands', id),
+    })),
+  }];
+  LOOSE_COMMON_SLOTS.forEach(slot => {
+    const ids = (MAIN_STATS[slot] || []).map(m => m.id).filter(id => !common.includes(id));
+    if (!ids.length) return;
+    groups.push({
+      key: slot,
+      title: tf('{slot} · 特有主属性', { slot: slotName(slot) }),
+      entries: ids.map(id => ({
+        mainId: id,
+        slots: [slot],
+        label: mainStatName(slot, id),
+      })),
+    });
+  });
+  groups.push({
+    key: LOOSE_FIXED_KEY,
+    title: t('固定主属性'),
+    fixed: true,
+    entries: [{
+      mainId: LOOSE_FIXED_KEY,
+      slots: [LOOSE_FIXED_KEY],
+      label: t('花 / 羽'),
+      hint: t('主属性固定'),
+    }],
+  });
+  return groups;
 }
 
 function looseGroupKey(roles) {
@@ -5331,21 +5521,37 @@ function applyLooseMerges(groups, merges) {
   return merged.concat(base.filter(group => !consumed.has(group.key)));
 }
 
-function looseBuildDirections(slot, mainId, includeAlt, opts) {
+/* 某格的方向需求计算。
+ *   slots：部位数组（通用主属性传三部位 → 并集；特有主属性传单部位），或 LOOSE_FIXED_KEY（花 / 羽，恒命中全部配装）；
+ *   mainId：该格的主属性（固定格无意义，调用方传 LOOSE_FIXED_KEY）；
+ *   同一「角色 × 配装」在多个部位命中只收一次，主属性名次取跨部位最小（`slots` 记录命中的部位，供浮窗展示）。 */
+function looseBuildDirections(slots, mainId, includeAlt, opts) {
   // 散件索引聚类以「前 3 条普通追加属性」为基准（锁定方案页仍保持 2 条）；opts.base 仅用于实验对比
   const base = opts && opts.base != null ? opts.base : 3;
+  const slotList = Array.isArray(slots) ? slots : [slots];
+  const fixed = slotList.length === 1 && slotList[0] === LOOSE_FIXED_KEY;
   const matched = [];
   state.characters.filter(c => c.enabled).forEach((c, charIndex) => {
     (c.builds || []).forEach((b, buildIndex) => {
       if (!includeAlt && b.priority === 'alt') return;
-      const mains = b.main[slot] || [];
-      const mainRank = mains.findIndex(m => m.stat === mainId);
-      if (mainRank < 0) return;
+      let hits;
+      if (fixed) {
+        hits = [{ slot: 'flower', rank: 1 }, { slot: 'plume', rank: 1 }];
+      } else {
+        hits = slotList.map(s => {
+          const list = (b.main && b.main[s]) || [];
+          const i = list.findIndex(m => m.stat === mainId);
+          return i < 0 ? null : { slot: s, rank: i + 1 };
+        }).filter(Boolean);
+        if (!hits.length) return;
+      }
+      const mainRank = Math.min(...hits.map(h => h.rank));
 
       const subList = [];
       let crossedLowerRank = false;
       (b.subs || []).forEach(item => {
-        if (item.id === mainId) {
+        // 花 / 羽固定主属性：不剔除任何追加属性（主属性是固定值，与追加属性词条不冲突，纯按追加属性聚合）
+        if (!fixed && item.id === mainId) {
           if (subList.length && item.op !== '=') crossedLowerRank = true;
           return;
         }
@@ -5358,7 +5564,8 @@ function looseBuildDirections(slot, mainId, includeAlt, opts) {
         subList,
         req: reqSubs(subList),
         subRuleSource: (b.subRules && b.subRules.source) || 'unset',
-        mainRank: mainRank + 1,
+        mainRank,
+        slots: hits.map(h => h.slot),
         priority: b.priority,
         build: b,
         buildIndex,
@@ -5371,10 +5578,13 @@ function looseBuildDirections(slot, mainId, includeAlt, opts) {
   const withoutSubs = matched.filter(r => !r.subList.length);
   const groups = withSubs.length ? naturalClusters(withSubs, base) : [];
   if (withoutSubs.length) groups.push(withoutSubs);
-  const scope = looseScopeKey(slot, mainId, includeAlt);
+  // scope：通用格 = [common, 主属性, alt]；固定格 = [fixed, fixed, alt]；特有格保持旧键 [部位, 主属性, alt]（旧存档状态沿用）
+  const scopeSlot = fixed ? LOOSE_FIXED_KEY : (slotList.length > 1 ? 'common' : slotList[0]);
+  const scope = looseScopeKey(scopeSlot, mainId, includeAlt);
   const mergedGroups = applyLooseMerges(groups, (state.looseMerge || {})[scope]);
 
   return {
+    scope,
     characterCount: new Set(matched.map(r => r.name)).size,
     directions: mergedGroups.map(group => {
       const { roles } = group;
@@ -5437,10 +5647,13 @@ function looseBuildDirections(slot, mainId, includeAlt, opts) {
   };
 }
 
+/* 方向组展示名：列出**全部**核心词条（≥70% 组内人数），不再截前 2 个。
+ *   2026.12.31 拍板：组名更贴近「这组共有哪些词条」——如 花/羽 的 99 人组「暴击率 + 暴击伤害 + 攻击力%」；
+ *   同时把「核心词条相同但成员不同」的两组（花/羽 em+er 14 人 vs 4 人）在名字上分开（4 人组多了 暴击率 / 生命值%）。
+ *   注意：身份串 looseTraitKey 仍只用前 2 个核心词条（短、抗漂移），只有展示名变全。 */
 function looseDirectionName(direction) {
   const core = direction.stats.filter(stat => stat.count / direction.members.length >= 0.7);
-  const names = (core.length ? core : direction.stats).slice(0, 2)
-    .map(stat => subStatName(stat.id));
+  const names = (core.length ? core : direction.stats).map(stat => subStatName(stat.id));
   return names.join(' + ');
 }
 
@@ -5506,16 +5719,24 @@ function looseBuildHtml(group, index = 0) {
     return (mark.req ? '★' : (mark.opt ? '◇' : '')) + subStatName(id);
   }).join(' / ');
   const alt = roles.length > 0 && roles.every(role => role.mainRank > 1);
+  // 命中的部位（通用主属性取并集后，同一张配装卡可能跨沙 / 杯 / 冠；固定格恒为 花 / 羽）。
+  // 卡面不标角标，只在角色详情浮窗里按配装卡列出部位；按部位固定顺序排列，避免受角色顺序影响。
+  const slotIds = [];
+  roles.forEach(role => (role.slots || []).forEach(s => { if (!slotIds.includes(s)) slotIds.push(s); }));
+  slotIds.sort((a, b) => SLOTS.findIndex(x => x.id === a) - SLOTS.findIndex(x => x.id === b));
+  const slotTxt = slotIds.map(slotName).join(' / ');
   return `
     <article class="loose-build-card">
-      <div><b>${esc(t('配装') + ' ' + (index + 1))}</b>${alt
+      <div><b>${esc(t('配装') + ' ' + (index + 1))}</b>${slotTxt
+        ? `<span class="loose-build-slot">${esc(slotTxt)}</span>` : ''}${alt
         ? `<span class="loose-build-alt">${esc(t('备选'))}</span>` : ''}</div>
       ${subs ? `<p>${esc(t('追加属性：'))}${esc(subs)}</p>` : ''}
     </article>`;
 }
 
 function renderLooseDirection(direction, index, directions, offSet) {
-  const trait = looseTraitKey(direction);
+  // `_trait`：renderLooseIndex 预先按「同格撞串加 #n 后缀」算好的持久化键（见 looseTraitKeys）；没有就退回裸特征串
+  const trait = direction._trait || looseTraitKey(direction);
   const off = !!(offSet && offSet.has(trait));
   const { members, stats, roles } = direction;
   const coreIds = new Set(stats
@@ -5773,18 +5994,26 @@ function renderLooseIndex(openMainId) {
   const box = $('#looseIndex');
   if (!box) return;
   const includeAlt = $('#looseIncludeAlt').checked;
-  const stats = (MAIN_STATS[looseIndexSlot] || [])
-    .map(main => ({
-      main,
-      ...looseBuildDirections(looseIndexSlot, main.id, includeAlt),
-    }))
-    .filter(entry => entry.characterCount);
 
   if (!state.characters.some(c => c.enabled)) {
     box.innerHTML = `<p class="muted small">${t('启用角色后，这里会列出散件需求。')}</p>`;
     return;
   }
-  if (!stats.length) {
+
+  // 按分组配置算每一格：通用主属性（三部位并集）→ 各部位特有主属性 → 固定主属性（花 / 羽）
+  const entries = [];
+  const groups = loosePageGroups().map(group => {
+    const list = group.entries.map(spec => {
+      const entry = { ...spec, ...looseBuildDirections(spec.slots, spec.mainId, includeAlt) };
+      entry.uid = group.key + '/' + spec.mainId;        // data-loose-entry 用，跨组不重名
+      entry.openKey = spec.mainId;                      // 重渲染后保持展开的那一格（openMainId 与之比较）
+      entries.push(entry);
+      return entry;
+    }).filter(entry => entry.characterCount);
+    return { ...group, entries: list };
+  }).filter(group => group.entries.length);
+
+  if (!groups.length) {
     box.innerHTML = `<p class="muted small">${t('当前没有启用配装需要这个部位的主属性。')}</p>`;
     return;
   }
@@ -5793,30 +6022,41 @@ function renderLooseIndex(openMainId) {
   looseMemberData = new Map();
   looseStatSeq = 0;
   looseStatData = new Map();
-  // 每个「部位 × 主属性」范围各取一次未启用集合，渲染与事件绑定共用
-  const offMap = new Map(stats.map(entry => [
-    entry.main.id, looseOffSet(looseScopeKey(looseIndexSlot, entry.main.id, includeAlt)),
-  ]));
-  box.innerHTML = stats.map(entry => {
-    const offSet = offMap.get(entry.main.id);
-    const offCount = entry.directions.filter(d => offSet.has(looseTraitKey(d))).length;
+  // 每格各取一次未启用集合 + 方向组持久化键（同格撞串时带 #n 后缀），渲染与事件绑定共用
+  entries.forEach(entry => {
+    entry.offSet = looseOffSet(entry.scope);
+    const traits = looseTraitKeys(entry.directions);
+    entry.directions.forEach((direction, i) => { direction._trait = traits[i]; });
+  });
+
+  const entryHtml = entry => {
+    const offCount = entry.directions.filter(d => entry.offSet.has(d._trait)).length;
     return `
-    <details class="loose-main" data-loose-main="${esc(entry.main.id)}"${entry.main.id === openMainId ? ' open' : ''}>
+    <details class="loose-main" data-loose-entry="${esc(entry.uid)}"${entry.openKey === openMainId ? ' open' : ''}>
       <summary>
-        <strong>${esc(mainStatName(looseIndexSlot, entry.main.id))}</strong>
+        <strong>${esc(entry.label)}</strong>
         <span class="muted small">${tf('{n} 名角色 · {k} 类需求', {
           n: entry.characterCount,
           k: entry.directions.length,
         })}${offCount ? ' · ' + tf('已启用 {k} 类', { k: entry.directions.length - offCount }) : ''}</span>
       </summary>
       <div class="loose-directions">
-        ${entry.directions.map((direction, index) => renderLooseDirection(direction, index, entry.directions, offSet)).join('')}
+        ${entry.directions.map((direction, index) => renderLooseDirection(direction, index, entry.directions, entry.offSet)).join('')}
       </div>
     </details>`;
-  }).join('');
+  };
+
+  // 固定主属性（花 / 羽）整组即一格：<details> 默认收起，headings 之外收成一行摘要
+  box.innerHTML = groups.map(group => `
+    <section class="loose-group" data-loose-group="${esc(group.key)}">
+      <h4 class="loose-group-title">${esc(group.title)}${group.hint
+        ? `<span class="loose-group-hint">${esc(group.hint)}</span>` : ''}</h4>
+      ${group.entries.map(entryHtml).join('')}
+    </section>`).join('');
   box.querySelectorAll('.loose-main').forEach(main => {
-    const entry = stats.find(item => item.main.id === main.dataset.looseMain);
-    const scope = looseScopeKey(looseIndexSlot, entry.main.id, includeAlt);
+    const entry = entries.find(item => item.uid === main.dataset.looseEntry);
+    if (!entry) return;
+    const scope = entry.scope;
     main.querySelectorAll('[data-loose-merge]').forEach(select => {
       select.onchange = () => {
         if (select.value === '') return;
@@ -5829,7 +6069,7 @@ function renderLooseIndex(openMainId) {
           !replaced.has(looseMergedKey(group)));
         state.looseMerge = { ...(state.looseMerge || {}), [scope]: [...merges, keys] };
         save(); closeStatTip(); closeCharTip(); closeCharAttr();
-        renderLooseIndex(entry.main.id);
+        renderLooseIndex(entry.openKey);
       };
     });
     main.querySelectorAll('[data-loose-split]').forEach(button => {
@@ -5839,14 +6079,14 @@ function renderLooseIndex(openMainId) {
         state.looseMerge[scope] = state.looseMerge[scope].filter(group =>
           looseMergedKey(group) !== direction.key);
         save(); closeStatTip(); closeCharTip(); closeCharAttr();
-        renderLooseIndex(entry.main.id);
+        renderLooseIndex(entry.openKey);
       };
     });
     main.querySelectorAll('[data-loose-off]').forEach(input => {
       input.onchange = () => {
         looseToggleOff(scope, input.dataset.looseOff, !input.checked);
         save();
-        renderLooseIndex(entry.main.id);
+        renderLooseIndex(entry.openKey);
       };
     });
     main.addEventListener('toggle', () => {
@@ -5868,19 +6108,9 @@ function renderLooseIndex(openMainId) {
 }
 
 function renderSubs() {
-  const tabs = $('#looseSlotTabs');
   const altInput = $('#looseIncludeAlt');
-  if (!tabs || !altInput) return;
+  if (!altInput) return;
   altInput.checked = $('#planAltBuild').checked;
-  tabs.querySelectorAll('[data-loose-slot]').forEach(button => {
-    const selected = button.dataset.looseSlot === looseIndexSlot;
-    button.classList.toggle('active', selected);
-    button.setAttribute('aria-selected', String(selected));
-    button.onclick = () => {
-      looseIndexSlot = button.dataset.looseSlot;
-      renderSubs();
-    };
-  });
   altInput.onchange = () => {
     $('#planAltBuild').checked = altInput.checked;
     renderPlan();
@@ -6759,6 +6989,11 @@ function bind() {
   $('#btnCsvPlan').onclick = () => {
     download('圣遗物锁定方案.csv', withZh(() => planToCsv()), 'text/csv;charset=utf-8');
     toast('CSV 已导出（Excel 可直接打开）');
+  };
+  $('#btnRulesJson').onclick = () => {
+    const rules = withZh(() => planRulesJson());   // 规则包恒中文名，与 good.json 映射及游戏内界面一致
+    download('plan-rules.json', JSON.stringify(rules, null, 2), 'application/json;charset=utf-8');
+    toast(`规则 JSON 已导出（${Object.keys(rules.setPlans).length} 套方案 / ${rules.looseIndex.length} 类散件需求）`);
   };
   $('#btnPrint').onclick = () => window.print();
 
