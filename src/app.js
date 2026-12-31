@@ -672,6 +672,7 @@ function userBackup() {
     setShort: state.setShort || { zh: {}, en: {} },
     planCfg: state.planCfg || {},
     looseMerge: state.looseMerge || {},
+    looseOff: state.looseOff || {},
     keepRules: {
       enabled: (state.keepRules && state.keepRules.enabled) || [],
       custom: (state.keepRules && state.keepRules.custom) || [],
@@ -711,6 +712,7 @@ function restoreUserBackup(data) {
   });
   state.planCfg = data.planCfg || {};
   state.looseMerge = data.looseMerge || {};
+  state.looseOff = normalizeLooseOff(data.looseOff || {});
   state.keepRules = normalizeKeepRules(data.keepRules || {});
   state.lang = normalizeLang(data.lang);
   state.sortPref = normalizeSortPref(data.sortPref);
@@ -1055,6 +1057,33 @@ function normalizeLooseMerge(raw) {
   return out;
 }
 
+/* 散件索引方向组的「启用」状态：{ scope: [未启用的方向组 key...] }，与 looseMerge 同 scope。
+ *   只影响显示（未勾选的组灰显、只留标题行），不参与聚类计算；key 漂移（角色增删 / 重新聚类）时自动回落为启用 */
+function normalizeLooseOff(raw) {
+  const out = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  Object.entries(raw).forEach(([scope, keys]) => {
+    if (!Array.isArray(keys)) return;
+    const valid = [...new Set(keys.filter(key => typeof key === 'string' && key))];
+    if (valid.length) out[scope] = valid;
+  });
+  return out;
+}
+
+/* 某个「部位 × 主属性」范围下未启用的方向组 key 集合 */
+function looseOffSet(scope) {
+  return new Set(((state.looseOff || {})[scope]) || []);
+}
+
+/* 切换方向组启用状态：off=true 为不启用。全启用时清掉该 scope 的键，别留空数组 */
+function looseToggleOff(scope, key, off) {
+  const all = { ...(state.looseOff || {}) };
+  const set = new Set(all[scope] || []);
+  if (off) set.add(key); else set.delete(key);
+  if (set.size) all[scope] = [...set]; else delete all[scope];
+  state.looseOff = all;
+}
+
 /* 取某套装的 planCfg（不存在则返回空结构，调用方可安全读写后存回） */
 function planCfgOf(setName) {
   if (!state.planCfg) state.planCfg = {};
@@ -1183,6 +1212,7 @@ function normalize(o) {
   //   merge = 若干个「并入同一套」的候选组合；hide = 弃用的候选（不采纳，也不参与导出）
   o.planCfg = normalizePlanCfg(o.planCfg);
   o.looseMerge = normalizeLooseMerge(o.looseMerge);
+  o.looseOff = normalizeLooseOff(o.looseOff);
   delete o.planAssign;   // 旧字段（组指纹 → 槽位下标），已被 3 槽位限制一同废弃
   // 散件 / 过渡 保留规则：enabled = 启用的规则 id 列表，custom = 用户自定义规则
   o.keepRules = normalizeKeepRules(o.keepRules);
@@ -5467,7 +5497,8 @@ function looseBuildHtml(group, index = 0) {
     </article>`;
 }
 
-function renderLooseDirection(direction, index, directions) {
+function renderLooseDirection(direction, index, directions, offSet) {
+  const off = !!(offSet && offSet.has(direction.key));
   const { members, stats, roles } = direction;
   const coreIds = new Set(stats
     .filter(stat => stat.count / members.length >= 0.7)
@@ -5559,8 +5590,12 @@ function renderLooseDirection(direction, index, directions) {
       (looseDirectionName(target) || t('未设置追加属性偏好')))}</option>`).join('');
 
   return `
-    <section class="loose-direction">
+    <section class="loose-direction${off ? ' loose-off' : ''}">
       <div class="loose-direction-head">
+        <label class="gp-adopt" title="${esc(t('取消勾选＝不启用这一方向：只留标题行，不删任何数据，随时勾回'))}">
+          <input type="checkbox" data-loose-off="${esc(direction.key)}"${off ? '' : ' checked'}>
+          <span>${t('启用')}</span>
+        </label>
         <strong>${esc(tf('第 {n} 组', { n: index + 1 }))} · ${esc(looseDirectionName(direction) || t('未设置追加属性偏好'))}</strong>
         <span class="muted small">${tf('{n} 名角色', { n: members.length })}</span>
       </div>
@@ -5740,19 +5775,27 @@ function renderLooseIndex(openMainId) {
   looseMemberData = new Map();
   looseStatSeq = 0;
   looseStatData = new Map();
-  box.innerHTML = stats.map(entry => `
+  // 每个「部位 × 主属性」范围各取一次未启用集合，渲染与事件绑定共用
+  const offMap = new Map(stats.map(entry => [
+    entry.main.id, looseOffSet(looseScopeKey(looseIndexSlot, entry.main.id, includeAlt)),
+  ]));
+  box.innerHTML = stats.map(entry => {
+    const offSet = offMap.get(entry.main.id);
+    const offCount = entry.directions.filter(d => offSet.has(d.key)).length;
+    return `
     <details class="loose-main" data-loose-main="${esc(entry.main.id)}"${entry.main.id === openMainId ? ' open' : ''}>
       <summary>
         <strong>${esc(mainStatName(looseIndexSlot, entry.main.id))}</strong>
         <span class="muted small">${tf('{n} 名角色 · {k} 类需求', {
           n: entry.characterCount,
           k: entry.directions.length,
-        })}</span>
+        })}${offCount ? ' · ' + tf('已启用 {k} 类', { k: entry.directions.length - offCount }) : ''}</span>
       </summary>
       <div class="loose-directions">
-        ${entry.directions.map((direction, index) => renderLooseDirection(direction, index, entry.directions)).join('')}
+        ${entry.directions.map((direction, index) => renderLooseDirection(direction, index, entry.directions, offSet)).join('')}
       </div>
-    </details>`).join('');
+    </details>`;
+  }).join('');
   box.querySelectorAll('.loose-main').forEach(main => {
     const entry = stats.find(item => item.main.id === main.dataset.looseMain);
     const scope = looseScopeKey(looseIndexSlot, entry.main.id, includeAlt);
@@ -5778,6 +5821,13 @@ function renderLooseIndex(openMainId) {
         state.looseMerge[scope] = state.looseMerge[scope].filter(group =>
           looseMergedKey(group) !== direction.key);
         save(); closeStatTip(); closeCharTip(); closeCharAttr();
+        renderLooseIndex(entry.main.id);
+      };
+    });
+    main.querySelectorAll('[data-loose-off]').forEach(input => {
+      input.onchange = () => {
+        looseToggleOff(scope, input.dataset.looseOff, !input.checked);
+        save();
         renderLooseIndex(entry.main.id);
       };
     });

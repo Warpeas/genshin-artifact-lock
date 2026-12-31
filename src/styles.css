@@ -1215,6 +1215,13 @@ html[lang="en"] .gp-subline .gp-lab{white-space:normal;}
 .loose-direction-head{display:flex;align-items:baseline;gap:10px;margin-bottom:8px;min-width:0;}
 .loose-direction-head strong{color:var(--txt);}
 .loose-direction-head .muted{margin-left:auto;}
+/* 未启用的方向组：灰显 + 只留标题行（与锁定方案 gp-card-off 行为一致），数据不删、随时勾回 */
+.loose-direction.loose-off{opacity:.5;}
+.loose-direction.loose-off>.loose-direction-actions,.loose-direction.loose-off>.loose-section{display:none;}
+.loose-direction.loose-off .loose-direction-head{margin-bottom:0;}
+.loose-direction.loose-off .loose-direction-head strong{color:var(--txt3);}
+/* 启用勾选框复用 gp-adopt 样式；基线对齐靠自身 align-self */
+.loose-direction-head .gp-adopt{align-self:center;flex:none;}
 .loose-direction-actions{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
 .loose-direction-actions:empty{display:none;}
 .loose-direction-actions .gp-mergesel{width:auto;min-width:0;max-width:100%;}
